@@ -73,7 +73,14 @@ proof_port() { # uses PORT_FIXED or PORT_COMMAND+PORT_REGEX from run state; sets
 proof_server_start() { # start SERVER_COMMAND unless something listens; wait for READY_PATH 200 (≤180 s)
   proof_paths; . "$PROOF_RUN"
   log="$PROOF_HOME/out/server.log"
-  if lsof -ti tcp:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then started=0; else
+  if pid=$(lsof -ti tcp:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1) && [ -n "$pid" ]; then
+    started=0
+    # A server from another checkout serves other code; a worktree review must not use it.
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    theirs=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)
+    ours=$(git -C "$REPO_ROOT" rev-parse --show-toplevel 2>/dev/null)
+    [ "$theirs" = "$ours" ] || { echo "SERVER_OTHER_TREE port $PORT serves ${theirs:-$cwd}"; return 1; }
+  else
     started=1
     (cd "$REPO_ROOT" && nohup sh -c "$SERVER_COMMAND" >"$log" 2>&1 </dev/null &)
   fi

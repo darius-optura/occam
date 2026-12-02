@@ -410,6 +410,27 @@ per finding. Before the first prover, record `git -C <Repo> status
 status. The copy lets the user run a repro again after a fix. A different status → stop and tell the user which paths changed.
 Do not clean anything else.
 
+**App.** A layout, a route or a form fails only in the running app. When
+`<Repo>/.claude/proof.json` exists and `agent-browser` is on `PATH`, start
+the dev server once, before the first prover, with the `proof` helpers.
+The server runs code from the change, so the Trust rule above covers it.
+A separate `PROOF_HOME` keeps a `/proof` run in another session intact:
+
+```bash
+export PROOF_HOME="$TMPDIR/prove-app-<first 8 of the head SHA>"
+. "${CLAUDE_PLUGIN_ROOT}/skills/proof/proof.sh"
+proof_config "<Repo>" >/dev/null && proof_port && proof_server_start
+```
+
+`READY <url>` → give every prover the App lines of its brief. Any other
+result (`NO_CONFIG`, `PORT_NOT_PARSED`, `SERVER_NOT_READY`,
+`SERVER_OTHER_TREE`) → leave the App lines out; provers work without the
+app. Print `app: <url>` or `app: skipped — <sentinel>` to the terminal.
+After the last prover, before the status compare, run `proof_teardown`
+with the same `PROOF_HOME`, then `agent-browser --session <s> close` for
+each prover's session. No proof config → no app line, and Prove runs as
+before.
+
 **Dispatch.** One prover per finding, fresh `general-purpose` subagents,
 never `fork`, at most eight in one message. A prover that does not return
 → `proof: none — prover did not return`.
@@ -424,6 +445,9 @@ and you owe the reviewer nothing: a wrong finding is as bad as a missed bug.
 Repo: <absolute path>
 Scope: <the git diff command from the lane brief>
 Scratch: <Repo>/.prove/<n>/
+App: <BASE_URL> — the dev server, running this change   (App lines: only when the app runs)
+Login: <LOGIN_PATH>; profiles: <role> → <profile>, one per user
+Session: prove-<first 8 of the head SHA>-<n>
 Finding:
 <the judge's Finding block, verbatim>
 
@@ -433,7 +457,16 @@ Finding:
    its caller does. Put every file you write in Scratch. Run only that file.
    The repro reads only paths relative to Repo, so the PR author can run
    the same command from the repo root. Keep it under 40 lines.
-3. Run it, with a 120 s limit. Use only what is installed. No network, no
+   App set, and the failure shows only in a page (layout, overlap, route,
+   form)? Prove it in the app. Write `<Scratch>/repro.sh`: `agent-browser`
+   commands under `--session <Session>`, the URL from `$APP_URL`. Log in
+   only with `agent-browser auth login <profile>`. Never type a password.
+   Set the viewport the claim names: `set viewport 390 844` for a phone.
+   Measure the claim with `eval` (getBoundingClientRect, computed style)
+   and print the numbers. Take one `screenshot <Scratch>/shot.png` of the
+   failure. End with `close`.
+3. Run it, with a 120 s limit. Use only what is installed. No network
+   beyond App, no
    installs, no package manager, no git commits, no edits outside Scratch.
    Keep tool caches out of Repo: `PYTHONDONTWRITEBYTECODE=1`, pytest with
    `-p no:cacheprovider`, and the same for any runner that writes a cache
@@ -447,6 +480,7 @@ Finding:
    source: <each file you wrote: its path relative to Repo, then its full
             text in a fenced block; "none" when repro is none>
    output: <the lines that show the result, 10 at most>
+   shots: <each screenshot path relative to Repo, or "none">
    why: <one line>
 
 proven    — the repro ran and showed the failure mode.
@@ -461,8 +495,10 @@ plausible — no repro could run. Say why: it needs a live service, a
 - `rejected` → drop the finding, with the prover's output as the reason,
   unless the judge shows that the repro does not test the claim.
 - `proven` → keep the severity; add `proof: <repro command>`. The
-  orchestrator keeps the prover's `source` and `output` for that finding:
-  `inquest` posts them in the inline thread, `scrutiny` prints them.
+  orchestrator keeps the prover's `source`, `output` and `shots` for that
+  finding: `inquest` posts the source and output in the inline thread and
+  prints the shots; `scrutiny` prints all three. The shots stay in the
+  `$TMPDIR/prove-` copy.
 - `plausible` → keep the severity; add `proof: none — <why>`. A Critical
   with no proof must say why it cannot run.
 

@@ -233,6 +233,8 @@ proof_port && proof_server_start
 
 `PORT_NOT_PARSED` or `SERVER_NOT_READY`: the helper already printed the evidence
 and tore down anything it started. STOP.
+`SERVER_OTHER_TREE`: the port belongs to a server from another checkout, which
+serves other code. Tell the user to stop it, STOP.
 
 ### 4. Browser and login, not recorded
 

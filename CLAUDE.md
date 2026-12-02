@@ -235,6 +235,11 @@ carries the prover's source and output: inquest posts them in a collapsed
 Repro block on its inline thread, scrutiny prints them, and a copy stays in
 `$TMPDIR/prove-<sha>/`. `check-leaks.sh` gates every posted text for local
 paths and secrets.
+When the repo has `.claude/proof.json`, "Prove" starts the dev server once
+with the `proof` helpers, under its own `PROOF_HOME`, and provers can prove
+a page in the app with `agent-browser`. `proof_server_start` refuses a
+server from another checkout (`SERVER_OTHER_TREE`). No config → provers
+work as before. Screenshots stay in the `$TMPDIR` copy; they are not posted.
 
 **lens draws only a finished call.** The ToolUse hook also runs while the
 input streams; an `Image` from a partial input makes the engine refuse the
