@@ -3,7 +3,7 @@
 #
 # usage: watch.sh [--once] [--archive-only] --repo OWNER/NAME --pr N --sha REVIEWED_SHA
 #                 [--path WT_PATH] [--pane HERDR_PANE] [--wt-id SUPACODE_WT]
-#                 [--rex-session REX_SESSION --rex-block REX_BLOCK]
+#                 [--rex-session REX_SESSION] [--rex-block REX_BLOCK]
 #
 # Ready = the author re-requested your review, or every thread inquest opened
 # is resolved and the head moved past REVIEWED_SHA. The watcher only starts
@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 if [ -z "$REPO" ] || [ -z "$PR" ] || [ -z "$SHA" ]; then
-  echo "usage: watch.sh [--once] --repo OWNER/NAME --pr N --sha SHA [--path P] [--pane ID] [--wt-id ID] [--rex-session S --rex-block B]" >&2
+  echo "usage: watch.sh [--once] --repo OWNER/NAME --pr N --sha SHA [--path P] [--pane ID] [--wt-id ID] [--rex-session S] [--rex-block B]" >&2
   exit 2
 fi
 
@@ -75,8 +75,10 @@ send() {
      && herdr agent prompt "$PANE" "$prompt" >/dev/null 2>&1; then
     echo "watch: PR #$PR $why, $what sent to pane $PANE"; return
   fi
-  # -s goes with -b: a bare -b resolves inside the watcher's own REX_SESSION.
-  if [ -n "$RSES" ] && [ -n "$RBLK" ] \
+  # -s goes with -b: a bare -b resolves inside the watcher's own session.
+  # Rex accepts a block ID as -s, and a pane may carry REX_BLOCK alone.
+  [ -n "$RSES" ] || RSES=$RBLK
+  if [ -n "$RBLK" ] \
      && rex send -s "$RSES" -b "$RBLK" "$prompt" >/dev/null 2>&1 \
      && rex send-key -s "$RSES" -b "$RBLK" enter >/dev/null 2>&1; then
     echo "watch: PR #$PR $why, $what sent to rex block $RBLK"; return

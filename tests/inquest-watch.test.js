@@ -113,6 +113,12 @@ test('a trigger types the next round into the rex block, scoped to its session',
   assert.match(herdr, /^send-key -s s1 -b b1 enter$/m);
 });
 
+test('a rex block alone is enough: Rex resolves the session from the block', () => {
+  const { out, herdr } = run(pr({ requested: ['me'] }), ['--rex-session', '', '--rex-block', 'block:b1']);
+  assert.match(out, /next round sent to rex block block:b1/);
+  assert.match(herdr, /^send -s block:b1 -b block:b1 \/occam:inquest 7$/m);
+});
+
 test('with no pane, a trigger prints the command to continue', () => {
   const { out, herdr } = run(pr({ threads: [['me', ALERT, true]] }), ['--path', os.tmpdir()]);
   assert.match(out, /claude '\/occam:inquest 7'/);

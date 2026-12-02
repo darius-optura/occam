@@ -41,12 +41,12 @@ bare herdr whenever both are present.
 
 `rw` is the Rex port of `hw`: the same worktree path and bootstrap, then a
 Rex session labelled with the branch. It wins only inside Rex
-(`REX_SESSION` set). `HERDR_ENV=1` means herdr runs inside that Rex block, so
+(`REX_BLOCK` set; Rex may leave `REX_SESSION` empty). `HERDR_ENV=1` means herdr runs inside that Rex block, so
 herdr is the inner layer and `hw` keeps priority:
 
 ```bash
 if   [ -n "${BENCH_BACKEND:-}" ];          then BACKEND="$BENCH_BACKEND"
-elif [ -n "${REX_SESSION:-}" ] && [ "${HERDR_ENV:-}" != 1 ] \
+elif [ -n "${REX_BLOCK:-}" ] && [ "${HERDR_ENV:-}" != 1 ] \
      && command -v fish >/dev/null 2>&1 \
      && fish -c 'type -q rw' 2>/dev/null;  then BACKEND=rw
 elif command -v fish >/dev/null 2>&1 \
@@ -229,7 +229,7 @@ the archive flow must use the same one.
    ```
    For **rw**, `AGENT_PANE` is a block ID. Always pass it with
    `-s "$WT_ID"`: a bare `-b` resolves inside the caller's own
-   `REX_SESSION` and fails with "block target not found".
+   session and fails with "block target not found".
 9. Print `BACKEND`, `WT_BRANCH`, `WT_ID`, `WT_PATH` and `AGENT_PANE` (empty
    when there is none), so the caller can hand work to that agent or move
    into the worktree (e.g. `cd "$WT_PATH"`).
