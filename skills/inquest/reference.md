@@ -125,7 +125,7 @@ cat > review.json <<'JSON'
     { "path": "src/foo.ts", "line": 42, "side": "RIGHT",
       "body": "> [!NOTE]\n> Posted by Claude on behalf of <NAME>.\n\n[Warning] <fix> — <named failure mode>" },
     { "path": "src/cart.py", "line": 17, "side": "RIGHT",
-      "body": "> [!NOTE]\n> Posted by Claude on behalf of <NAME>.\n\n[Critical] <fix> — <named failure mode>\n\n<details>\n<summary>Repro</summary>\n\n`.prove/2/test_total.py`\n```python\n<source>\n```\n\nRun from the repo root: `<repro command>`\n```text\n<output>\n```\n\n</details>" }
+      "body": "> [!NOTE]\n> Posted by Claude on behalf of <NAME>.\n\n[Critical] <fix> — <named failure mode>\n\nProof scope: <scope>\n\n<img width=\"790\" alt=\"src/cart.py:17 at <sha8>\" src=\"<SHOT url>\" />\n\n<details>\n<summary>Repro</summary>\n\n`.prove/2/test_total.py`\n```python\n<source>\n```\n\nRun from the repo root: `<repro command>`\n```text\n<output>\n```\n\n</details>" }
   ]
 }
 JSON

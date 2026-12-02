@@ -386,6 +386,12 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
   assert.ok(/PROOF_HOME=/.test(prove), 'Prove shares the run state of /proof');
   assert.ok(/auth login/.test(prove) && /never type a password/i.test(prove), 'provers may type a password');
   assert.ok(/^\s+shots: /m.test(prove), 'the prover no longer returns its screenshots');
+  assert.ok(/^\s+scope: /m.test(prove) && prove.includes('`scope: <the prover\'s scope>`'),
+    'a proof no longer says what it did not cover');
+  const inquest = read('skills', 'inquest', 'SKILL.md');
+  assert.ok(inquest.includes('Proof scope:') && inquest.includes('upload-shots.sh'), 'inquest posts no scope or shots');
+  // images skip check-leaks, so a person-level look at each PNG gates the upload.
+  assert.ok(/Read each PNG/.test(inquest), 'shots upload without the image check');
 });
 
 test('a proven finding ships its repro, and nothing posts a local path or a secret', () => {

@@ -430,6 +430,7 @@ failure → STOP, report, fix. No write call until all pass:
 8. `check-leaks.sh` printed `OK` for every text that posts: no local
    path, no token, no key. A hit in a repro → replace the path with one
    relative to the repo, or drop the Repro block and keep `proof:`.
+   Every uploaded shot passed the image check under "Shots".
    ```bash
    bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md
    ```
@@ -511,6 +512,10 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   the author can run it (reference.md §5):
 
   ````markdown
+  Proof scope: <the judge's scope line>
+
+  <img width="790" alt="file:line at <first 8 of HEAD_SHA>" src="<SHOT url>" />
+
   <details>
   <summary>Repro</summary>
 
@@ -529,9 +534,22 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
 
   The blank lines inside `<details>` are load-bearing: without them GitHub
   shows the fences as plain text. Plausible and rejected findings post no
-  Repro block. A prover's `shots` are not posted: the GitHub API has no
-  image upload. Print their paths under `$TMPDIR/prove-<sha>/` to the
-  terminal.
+  Repro block. Omit the `<img>` line when the finding has no hosted shot.
+
+  **Shots.** The GitHub API has no image upload, so `upload-shots.sh` hosts
+  each shot through the PR page in a dedicated browser profile, and posts
+  nothing. Before it runs, Read each PNG in `$TMPDIR/prove-<sha>/`. A shot
+  that shows a token, a local path, or personal data that is not a
+  `.claude/proof.json` user → do not upload it. Then:
+
+  ```bash
+  bash "$SKILL_DIR/upload-shots.sh" "<PR url>" <png>...
+  ```
+
+  Each `SHOT <png> <url>` → the `<img>` line on that finding's thread.
+  `SHOTS_SKIPPED <why>` → print it and the PNG paths, and post without
+  images. The first run needs a one-time GitHub login in that profile:
+  `agent-browser --profile ~/.config/proof/github --headed open https://github.com/login`.
 - Declined findings: one `Declined:` line, each `file:line` with the
   author's reason. Omit the line when nothing was declined.
 - One sentence for the cleared passes ("Four lanes, Codex and the judge

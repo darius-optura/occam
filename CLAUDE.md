@@ -29,6 +29,7 @@ tests/razor-config.test.js
 tests/razor-activate.test.js
 tests/razor-skill-gate.test.js
 tests/inquest-watch.test.js
+tests/upload-shots.test.js
 tests/bench-sweep.test.js
 tests/check-leaks.test.js
 tests/check-sticky.test.js
@@ -239,7 +240,12 @@ When the repo has `.claude/proof.json`, "Prove" starts the dev server once
 with the `proof` helpers, under its own `PROOF_HOME`, and provers can prove
 a page in the app with `agent-browser`. `proof_server_start` refuses a
 server from another checkout (`SERVER_OTHER_TREE`). No config → provers
-work as before. Screenshots stay in the `$TMPDIR` copy; they are not posted.
+work as before. Every proof carries a `scope:` line, what the repro ran
+against and what it did not cover; the thread posts it. Shots post as
+`<img>` on the thread through `skills/inquest/upload-shots.sh`, which hosts
+them via the PR page in the `~/.config/proof/github` profile and posts
+nothing. `check-leaks.sh` cannot read an image, so the orchestrator looks at
+each PNG first. Any upload failure → `SHOTS_SKIPPED`, and the post goes on.
 
 **lens draws only a finished call.** The ToolUse hook also runs while the
 input streams; an `Image` from a partial input makes the engine refuse the
