@@ -13,18 +13,21 @@ skip() { echo "SHOTS_SKIPPED $*"; ab eval "$RESTORE" >/dev/null 2>&1; ab close >
 # Prover output names the files, and a prover reads the PR, so a path is untrusted:
 # only a real PNG inside $TMPDIR/prove-* may leave the machine.
 ROOT="$(cd "${TMPDIR:-/tmp}" && pwd -P)/prove-"
-ok=""
+# Upload a private copy, never the named file: the file cannot change after the check.
+D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
+n=0
 for f in "$@"; do
-  case $f in -*) echo "SHOT_REJECTED $f starts with -"; continue ;; esac
+  case $f in -*|*"
+"*) echo "SHOT_REJECTED $f starts with - or holds a newline"; continue ;; esac
   [ -f "$f" ] && [ ! -L "$f" ] || { echo "SHOT_REJECTED $f not a regular file"; continue; }
   real="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")"
   case $real in "$ROOT"*) ;; *) echo "SHOT_REJECTED $f outside $ROOT*"; continue ;; esac
-  [ "$(head -c 8 "$real" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
+  rm -f "$D/c"; cp -P "$real" "$D/c" 2>/dev/null
+  [ -f "$D/c" ] && [ ! -L "$D/c" ] && [ "$(head -c 8 "$D/c" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
     || { echo "SHOT_REJECTED $f not a PNG"; continue; }
-  ok="$ok
-$f"
+  n=$((n+1)); mv "$D/c" "$D/$n.png"; printf '%s' "$f" > "$D/$n.name"
 done
-[ -n "$ok" ] || { echo "SHOTS_SKIPPED no valid PNG"; exit 0; }
+[ $n -gt 0 ] || { echo "SHOTS_SKIPPED no valid PNG"; exit 0; }
 
 [ -d "$PROFILE" ] || { echo "SHOTS_SKIPPED no GitHub profile: run agent-browser --profile $PROFILE --headed open https://github.com/login once"; exit 0; }
 
@@ -47,10 +50,10 @@ ab --profile "$PROFILE" open "$PR_URL" >/dev/null 2>&1 || skip "cannot open $PR_
 ab wait textarea >/dev/null 2>&1
 [ "$(ab eval "$PATCH" 2>/dev/null)" = true ] || skip "no file input in the comment box"
 
-set -f; IFS='
-'; set -- $ok; unset IFS; set +f
-for f in "$@"; do
-  ab upload '#claude-upload' "$f" >/dev/null 2>&1 || skip "upload failed for $f"
+k=0
+while [ $k -lt $n ]; do
+  k=$((k+1)); f=$(cat "$D/$k.name")
+  ab upload '#claude-upload' "$D/$k.png" >/dev/null 2>&1 || skip "upload failed for $f"
   url=""; i=0
   while [ -z "$url" ] && [ $i -lt "$WAIT" ]; do
     sleep 1; i=$((i+1))
