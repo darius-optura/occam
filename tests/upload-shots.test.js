@@ -64,11 +64,16 @@ test('only a real PNG under $TMPDIR/prove- uploads', () => {
     const fake = path.join(dir, 'prove-abc', 'c.png'); fs.writeFileSync(fake, 'not a png');
     const link = path.join(dir, 'prove-abc', 'd.png'); fs.symlinkSync(secret, link);
     const outside = path.join(dir, 'e.png'); fs.writeFileSync(outside, PNG);
-    return [secret, fake, link, outside, '--help'];
+    // a newline must not split one checked path into a second, unchecked one.
+    const nl = path.join(dir, 'prove-abc', 'x\n'); fs.mkdirSync(path.join(nl, 'k'), { recursive: true });
+    fs.writeFileSync(path.join(nl, 'k', 'f.png'), PNG);
+    return [secret, fake, link, outside, '--help', path.join(nl, 'k', 'f.png')];
   } });
   for (const f of ['id_rsa', 'c.png', 'd.png', 'e.png', '--help']) {
     assert.match(out, new RegExp(`^SHOT_REJECTED \\S*${f.replace('.', '\\.')} `, 'm'), `${f} was not rejected`);
   }
   assert.doesNotMatch(log, /upload \S+ \S*(id_rsa|c\.png|d\.png|e\.png|--help)/, 'a rejected file reached upload');
+  assert.match(out, /^SHOT_REJECTED [^\n]*x$/m, 'a path with a newline was not rejected');
+  assert.doesNotMatch(log, /prove-abc\/x/, 'a path with a newline reached the browser');
   assert.match(out, /^SHOT \S+a\.png /m);
 });
