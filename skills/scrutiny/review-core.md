@@ -463,8 +463,10 @@ Finding:
    only with `agent-browser auth login <profile>`. Never type a password.
    Set the viewport the claim names: `set viewport 390 844` for a phone.
    Measure the claim with `eval` (getBoundingClientRect, computed style)
-   and print the numbers. Take one `screenshot <Scratch>/shot.png` of the
-   failure. End with `close`.
+   and print the numbers. Take one `screenshot <selector> <Scratch>/shot.png`
+   of the element the finding names, not the whole page: the shot may post
+   on GitHub, so it must show no token, local path or real customer data.
+   End with `close`.
 3. Run it, with a 120 s limit. Use only what is installed. No network
    beyond App, no
    installs, no package manager, no git commits, no edits outside Scratch.
@@ -481,6 +483,9 @@ Finding:
             text in a fenced block; "none" when repro is none>
    output: <the lines that show the result, 10 at most>
    shots: <each screenshot path relative to Repo, or "none">
+   scope: <one line: what the repro ran against, and what it did not
+          cover, e.g. "the app at 390x844 in headless Chrome; not Safari,
+          not a device" or "a unit test of total(); not the checkout route">
    why: <one line>
 
 proven    — the repro ran and showed the failure mode.
@@ -494,10 +499,11 @@ plausible — no repro could run. Say why: it needs a live service, a
 
 - `rejected` → drop the finding, with the prover's output as the reason,
   unless the judge shows that the repro does not test the claim.
-- `proven` → keep the severity; add `proof: <repro command>`. The
+- `proven` → keep the severity; add `proof: <repro command>` and
+  `scope: <the prover's scope>`. A proof is only as wide as its scope. The
   orchestrator keeps the prover's `source`, `output` and `shots` for that
-  finding: `inquest` posts the source and output in the inline thread and
-  prints the shots; `scrutiny` prints all three. The shots stay in the
+  finding: `inquest` posts the scope, the shots, the source and the output
+  in the inline thread; `scrutiny` prints them. The shots stay in the
   `$TMPDIR/prove-` copy.
 - `plausible` → keep the severity; add `proof: none — <why>`. A Critical
   with no proof must say why it cannot run.
