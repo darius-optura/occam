@@ -150,7 +150,7 @@ pressure, "probably", or "the user is waiting".
 |----------|------|
 | Skip Codex ("big diff", "hurry", "probably not installed") | Run the availability check and paste its output. Tooling present → launch in the background at Phase 2, collect at Phase 6. |
 | `--manual-codex` but the CLI runs anyway, or the paste is skipped | Under `--manual-codex` the CLI never runs. Print the filled prompt at Phase 2, stop at Phase 6 until the user pastes the output or says `skip`. Never fill in the Codex pass yourself. |
-| Codex on the wrong HEAD | Codex reviews the cwd's HEAD. Run the head guard, paste the `codex-head-guard:` line. Live failure: Codex reviewed `main` on PR #3536. |
+| Codex on the wrong HEAD | Codex reviews the cwd's HEAD. Run the head guard, paste the `codex-head-guard:` line. |
 | Freehand sticky | `cp` the template, fill it, `check-sticky.sh` must print `OK`. Memory drifts; format drift broke dedup and automation. |
 | Base SHA from a local ref | Use the PR's `baseRefOid` or the merge-base, never a bare local `origin/<base>` tip. |
 | Post before the gate | Every Phase 8 gate item passes first, confirmed by running its command — not by judging it "obviously fine". |
