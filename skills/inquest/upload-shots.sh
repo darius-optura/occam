@@ -10,6 +10,22 @@ S="inquest-shots-$$"
 ab() { agent-browser --session "$S" "$@"; }
 skip() { echo "SHOTS_SKIPPED $*"; ab eval "$RESTORE" >/dev/null 2>&1; ab close >/dev/null 2>&1; exit 0; }
 
+# Prover output names the files, and a prover reads the PR, so a path is untrusted:
+# only a real PNG inside $TMPDIR/prove-* may leave the machine.
+ROOT="$(cd "${TMPDIR:-/tmp}" && pwd -P)/prove-"
+ok=""
+for f in "$@"; do
+  case $f in -*) echo "SHOT_REJECTED $f starts with -"; continue ;; esac
+  [ -f "$f" ] && [ ! -L "$f" ] || { echo "SHOT_REJECTED $f not a regular file"; continue; }
+  real="$(cd "$(dirname "$f")" && pwd -P)/$(basename "$f")"
+  case $real in "$ROOT"*) ;; *) echo "SHOT_REJECTED $f outside $ROOT*"; continue ;; esac
+  [ "$(head -c 8 "$real" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] \
+    || { echo "SHOT_REJECTED $f not a PNG"; continue; }
+  ok="$ok
+$f"
+done
+[ -n "$ok" ] || { echo "SHOTS_SKIPPED no valid PNG"; exit 0; }
+
 [ -d "$PROFILE" ] || { echo "SHOTS_SKIPPED no GitHub profile: run agent-browser --profile $PROFILE --headed open https://github.com/login once"; exit 0; }
 
 # The comment box makes its file input only on click, and that click opens the native
@@ -31,6 +47,8 @@ ab --profile "$PROFILE" open "$PR_URL" >/dev/null 2>&1 || skip "cannot open $PR_
 ab wait textarea >/dev/null 2>&1
 [ "$(ab eval "$PATCH" 2>/dev/null)" = true ] || skip "no file input in the comment box"
 
+set -f; IFS='
+'; set -- $ok; unset IFS; set +f
 for f in "$@"; do
   ab upload '#claude-upload' "$f" >/dev/null 2>&1 || skip "upload failed for $f"
   url=""; i=0
