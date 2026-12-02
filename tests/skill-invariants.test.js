@@ -177,7 +177,7 @@ test('bench keeps its backend contract', () => {
   // rw wins only inside Rex, and not when herdr runs inside that Rex block.
   const rw = bench.indexOf("fish -c 'type -q rw'");
   assert.ok(rw > -1 && rw < probe, 'rw must be probed before hw');
-  assert.match(bench.slice(rw - 200, rw), /REX_SESSION[\s\S]*HERDR_ENV/, 'rw probe lost its Rex/herdr gate');
+  assert.match(bench.slice(rw - 200, rw), /REX_BLOCK[\s\S]*HERDR_ENV/, 'rw probe lost its Rex/herdr gate');
   assert.ok(bench.includes(`fish -c "rw --review '$WT_BRANCH'"`), 'rw lost the same-repo branch form');
   assert.ok(bench.includes('fish -c "rw --review inquest/<N> $SHA"'), 'rw fork form lost --review');
   assert.ok(bench.includes(`fish -c "rw-rm '$WT_PATH'"`), 'rw archive lost rw-rm');
