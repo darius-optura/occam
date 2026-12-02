@@ -377,6 +377,17 @@ test('Prove runs each Critical and Warning, and only code the user may trust', (
   }
 });
 
+test('Prove runs the app only where proof is set up, and stops it', () => {
+  const core = read('skills', 'scrutiny', 'review-core.md');
+  const prove = core.slice(core.indexOf('\n## Prove\n'), core.indexOf('\n## Score\n'));
+  assert.ok(prove.includes('.claude/proof.json'), 'Prove starts the app without the proof config');
+  assert.ok(prove.includes('proof_server_start') && prove.includes('proof_teardown'), 'Prove lost the server start or stop');
+  // a second PROOF_HOME keeps a /proof run in another session intact.
+  assert.ok(/PROOF_HOME=/.test(prove), 'Prove shares the run state of /proof');
+  assert.ok(/auth login/.test(prove) && /never type a password/i.test(prove), 'provers may type a password');
+  assert.ok(/^\s+shots: /m.test(prove), 'the prover no longer returns its screenshots');
+});
+
 test('a proven finding ships its repro, and nothing posts a local path or a secret', () => {
   const core = read('skills', 'scrutiny', 'review-core.md');
   const prove = core.slice(core.indexOf('\n## Prove\n'), core.indexOf('\n## Score\n'));

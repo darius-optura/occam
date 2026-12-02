@@ -115,7 +115,8 @@ summary uses, so it is interchangeable with the GitHub version:
 6. **Warnings (N)** — same table format.
 7. **Repros (N)** — one block per proven finding, headed by its `#` and
    `file:line`: the prover's source in a fence, the command, the output
-   lines. Then one line: `Kept: $TMPDIR/prove-<sha>/`, the copy from
+   lines, and each `shots` path under the kept copy. Then one line:
+   `Kept: $TMPDIR/prove-<sha>/`, the copy from
    "Prove", so the user can run a repro again after a fix.
 8. **Suggestions (N)** — numbered list with `file:line` references.
 9. **Security** — assessment, or "No security concerns found".

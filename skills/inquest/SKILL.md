@@ -529,7 +529,9 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
 
   The blank lines inside `<details>` are load-bearing: without them GitHub
   shows the fences as plain text. Plausible and rejected findings post no
-  Repro block.
+  Repro block. A prover's `shots` are not posted: the GitHub API has no
+  image upload. Print their paths under `$TMPDIR/prove-<sha>/` to the
+  terminal.
 - Declined findings: one `Declined:` line, each `file:line` with the
   author's reason. Omit the line when nothing was declined.
 - One sentence for the cleared passes ("Four lanes, Codex and the judge

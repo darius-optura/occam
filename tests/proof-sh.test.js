@@ -207,3 +207,22 @@ test('proof_concat scales a pane recording down to 1440 px wide', { skip: !hasFf
     '-of', 'csv=p=0', `${home}/out/z.mp4`], { encoding: 'utf8' }).trim();
   assert.strictEqual(size, '1440,900');
 });
+
+test('proof_server_start reuses a listener only when it serves the same tree', async () => {
+  const { spawn } = require('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-tree-'));
+  const mine = path.join(tmp, 'mine'); const other = path.join(tmp, 'other');
+  for (const d of [mine, other]) { fs.mkdirSync(d); execFileSync('git', ['init', '-q', d]); }
+  const srv = spawn(process.execPath, ['-e',
+    "const s=require('http').createServer((q,r)=>r.end('ok')).listen(0,()=>console.log(s.address().port))"],
+    { cwd: other, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    const port = (await new Promise(r => srv.stdout.once('data', r))).toString().trim();
+    const start = (repo) => execFileSync('sh', ['-c', `. "${sh}"; export PROOF_HOME="${tmp}/home"
+      proof_set REPO_ROOT "${repo}" >/dev/null; proof_set PORT ${port} >/dev/null
+      proof_set BASE_URL http://localhost:${port} >/dev/null; proof_set READY_PATH / >/dev/null
+      proof_server_start`], { encoding: 'utf8', stdio: 'pipe' });
+    assert.throws(() => start(mine), e => e.status === 1 && /SERVER_OTHER_TREE/.test(e.stdout));
+    assert.match(start(other), /READY http:\/\/localhost:\d+ started_by_proof=0/);
+  } finally { srv.kill(); }
+});
