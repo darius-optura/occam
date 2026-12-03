@@ -56,3 +56,18 @@ test('end without begin fails, and bad input deletes nothing', () => {
   assert.strictEqual(out.status, 2, out.stdout);
   assert.ok(fs.existsSync(path.join(victim, 'k')), 'the symlink target was deleted');
 });
+
+test('a planted symlink in a shared TMPDIR is never followed', () => {
+  const { tmp, r, run, kept } = repo();
+  const victim = path.join(tmp, 'victim'); fs.writeFileSync(victim, 'keep me');
+  fs.symlinkSync(victim, `${kept}.before`);
+  run('begin', r, 'abcd1234');
+  assert.strictEqual(fs.readFileSync(victim, 'utf8'), 'keep me', 'begin wrote through the symlink');
+  const dir = path.join(tmp, 'victim-dir'); fs.mkdirSync(dir);
+  fs.symlinkSync(dir, kept);
+  fs.mkdirSync(path.join(r, '.prove'));
+  fs.writeFileSync(path.join(r, '.prove', 'x'), 'x');
+  run('end', r, 'abcd1234');
+  assert.deepStrictEqual(fs.readdirSync(dir), [], 'end copied through the symlink');
+  assert.strictEqual(fs.statSync(kept).mode & 0o077, 0, 'the kept copy is readable by others');
+});

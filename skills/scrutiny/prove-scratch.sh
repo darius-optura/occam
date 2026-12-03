@@ -8,15 +8,21 @@ case $1 in begin|end) ;; *) usage ;; esac
 case $3 in ""|*[!0123456789abcdef]*) usage ;; esac
 [ ${#3} -eq 8 ] || usage
 ROOT=$(git -C "$2" rev-parse --show-toplevel 2>/dev/null) || { echo "not a git tree: $2" >&2; exit 2; }
+# TMPDIR may be the shared /tmp: create each path fresh and private, and never follow one.
+umask 077
 T=$(cd "${TMPDIR:-/tmp}" && pwd -P)
 KEEP="$T/prove-$3" BEFORE="$T/prove-$3.before" P="$ROOT/.prove"
 st() { git -C "$ROOT" status --porcelain | grep -v '^?? \.prove/$'; }
 
-if [ "$1" = begin ]; then st > "$BEFORE"; echo "SCRATCH_BEGIN"; exit 0; fi
+if [ "$1" = begin ]; then
+  rm -f "$BEFORE" && (set -C; : > "$BEFORE") 2>/dev/null \
+    || { echo "SCRATCH_REFUSED cannot create $BEFORE"; exit 2; }
+  st > "$BEFORE"; echo "SCRATCH_BEGIN"; exit 0
+fi
 
 [ -L "$P" ] && { echo "SCRATCH_REFUSED $P is a symlink"; exit 2; }
 if [ -d "$P" ]; then
-  rm -rf "$KEEP" && mkdir -p "$KEEP" && cp -R "$P/." "$KEEP/" && rm -rf "$P" \
+  rm -rf "$KEEP" && mkdir "$KEEP" && cp -R "$P/." "$KEEP/" && rm -rf "$P" \
     || { echo "SCRATCH_FAILED cannot copy or delete $P"; exit 1; }
 fi
 [ -f "$BEFORE" ] || { echo "SCRATCH_NO_BASELINE run begin before the first prover"; exit 1; }
