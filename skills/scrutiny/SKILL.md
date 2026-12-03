@@ -130,6 +130,6 @@ predictable.
 Do NOT post anything to GitHub. Do NOT modify any files. Do NOT run
 formatters or linters. The provers are the one exception: they write and
 run repros under `.prove/`, and "Prove" copies it to `$TMPDIR`, deletes
-it, and checks the tree is as it was.
+it, and checks the tree is as it was, all through `prove-scratch.sh`.
 If the user wants to apply fixes, they can ask separately and run their
 fix workflow.

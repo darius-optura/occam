@@ -140,11 +140,11 @@ test('the review loads the linked ticket and never skips it silently', () => {
     'sticky template lost the Intent line');
 });
 
-test('the sticky marker lives in its four files', () => {
+test('the sticky marker lives in its five files', () => {
   const marker = '<!-- inquest:sticky -->';
   const template = read('skills', 'inquest', 'sticky-template.md');
   assert.strictEqual(template.split('\n')[0], marker, 'marker must be line 1 of the template');
-  for (const f of ['check-sticky.sh', 'reference.md', 'SKILL.md']) {
+  for (const f of ['check-sticky.sh', 'reference.md', 'SKILL.md', 'sticky-update.sh']) {
     assert.ok(read('skills', 'inquest', f).includes(marker), `${f} lost the marker`);
   }
 });
@@ -367,7 +367,7 @@ test('Prove runs each Critical and Warning, and only code the user may trust', (
   const prove = core.slice(core.indexOf('\n## Prove\n'), core.indexOf('\n## Score\n'));
   // running a stranger's PR on the user's machine is the risk this rule closes.
   assert.ok(/`admin`, `maintain`\s+or `write`/.test(prove), 'Prove lost the author-permission rule');
-  assert.ok(prove.includes('.prove/') && prove.includes('status\n--porcelain'), 'Prove lost the scratch check');
+  assert.ok(prove.includes('.prove/') && prove.includes('prove-scratch.sh'), 'Prove lost the scratch check');
   assert.ok(/never `fork`/.test(prove), 'provers may fork');
   for (const r of ['proven', 'plausible', 'rejected']) assert.ok(prove.includes(`${r} `), `Prove lost the ${r} outcome`);
   // the judge, not the orchestrator, applies the outcomes and scores.
@@ -438,4 +438,13 @@ test('the lanes look past the diff where the risk is', () => {
   assert.ok(/operability/.test(core), 'Maintainability lost operability');
   assert.ok(core.includes('\nSince: <'), 'lane brief lost the Since line');
   assert.ok(read('skills', 'inquest', 'SKILL.md').includes('merge-base --is-ancestor "$PREV"'), 'inquest lost the fix-commit scope');
+});
+
+test('the prove scratch and the sticky edit go through their scripts', () => {
+  const core = read('skills', 'scrutiny', 'review-core.md');
+  assert.match(core, /prove-scratch\.sh/, 'Scratch lost its script');
+  assert.doesNotMatch(core, /rm -rf/, 'Scratch must not tell the orchestrator to rm');
+  const ref = read('skills', 'inquest', 'reference.md');
+  assert.match(ref, /sticky-update\.sh/, 'the sticky update lost its script');
+  assert.doesNotMatch(ref, /-X PATCH|--method PATCH/, 'the sticky update must not PATCH by hand');
 });

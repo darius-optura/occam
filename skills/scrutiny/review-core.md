@@ -404,11 +404,20 @@ Critical and Warning gets `proof: none — not run, author has no write
 access`.
 
 **Scratch.** Provers write only under `<Repo>/.prove/<n>/`, one directory
-per finding. Before the first prover, record `git -C <Repo> status
---porcelain`. After the last, copy `<Repo>/.prove/` to
-`$TMPDIR/prove-<first 8 of the head SHA>/`, delete `<Repo>/.prove/` and compare the
-status. The copy lets the user run a repro again after a fix. A different status → stop and tell the user which paths changed.
-Do not clean anything else.
+per finding. Run the two steps with the script, never with your own `rm`;
+the script deletes `<git root>/.prove` and no other path:
+
+```bash
+SCRATCH="${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/prove-scratch.sh"
+sh "$SCRATCH" begin "<Repo>" <first 8 of the head SHA>   # before the first prover
+sh "$SCRATCH" end "<Repo>" <first 8 of the head SHA>     # after the last prover
+```
+
+`end` copies `.prove/` to `$TMPDIR/prove-<first 8 of the head SHA>/` and
+prints `SCRATCH_KEPT <path>`. The copy lets the user run a repro again after
+a fix. `SCRATCH_CHANGED` lists the paths that changed outside `.prove/` →
+stop and tell the user. Keep each prover's source and output from its
+return; never run a repro again after `end`. Do not clean anything else.
 
 **App.** A layout, a route or a form fails only in the running app. When
 `<Repo>/.claude/proof.json` exists and `agent-browser` is on `PATH`, start

@@ -186,8 +186,8 @@ Use `$(cat file)` or `-F` (capital, reads the file).
 ```bash
 STICKY_ID=$(gh api repos/{owner}/{repo}/issues/<N>/comments --paginate \
   -q '.[] | select(.body | contains("<!-- inquest:sticky -->")) | .id' | head -1)
-# non-empty → update in place:
-gh api -X PATCH repos/{owner}/{repo}/issues/comments/$STICKY_ID -f body="$(cat sticky.md)"
+# non-empty → update in place, through the script only: it checks the marker and the author.
+sh "$SKILL_DIR/sticky-update.sh" {owner}/{repo} "$STICKY_ID" sticky.md
 # else create:
 gh api repos/{owner}/{repo}/issues/<N>/comments -f body="$(cat sticky.md)"
 ```
