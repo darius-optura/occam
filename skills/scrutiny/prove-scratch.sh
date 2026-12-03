@@ -15,9 +15,10 @@ KEEP="$T/prove-$3" BEFORE="$T/prove-$3.before" P="$ROOT/.prove"
 st() { git -C "$ROOT" status --porcelain | grep -v '^?? \.prove/$'; }
 
 if [ "$1" = begin ]; then
-  rm -f "$BEFORE" && (set -C; : > "$BEFORE") 2>/dev/null \
+  # One exclusive open: the write never goes through a path that changed after the check.
+  rm -f "$BEFORE" && (set -C; { st; true; } > "$BEFORE") 2>/dev/null \
     || { echo "SCRATCH_REFUSED cannot create $BEFORE"; exit 2; }
-  st > "$BEFORE"; echo "SCRATCH_BEGIN"; exit 0
+  echo "SCRATCH_BEGIN"; exit 0
 fi
 
 [ -L "$P" ] && { echo "SCRATCH_REFUSED $P is a symlink"; exit 2; }
