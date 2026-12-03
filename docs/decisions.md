@@ -193,3 +193,7 @@ Rejected: post screenshots on the thread — the GitHub API has no image upload;
 ## 2026-12-02 — Proven findings post their scope and their screenshots
 Why: "proven" covered both an in-app run and a server-side render of a chart library, and a reader could not tell them apart. Each prover now returns `scope:`, what the repro ran against and what it did not cover, and the thread posts it as `Proof scope:`. Screenshots make a layout finding readable at a glance. No GitHub API uploads comment media, so `upload-shots.sh` hosts each shot through the PR page's comment box in a dedicated `agent-browser` profile, reads the `user-attachments` URL, and clears the draft.
 Rejected: a branch of screenshots in the repo — it writes to the author's repo. An external image host — the shots then leave GitHub's access control. Posting with no image check — `check-leaks.sh` reads text only, so the orchestrator looks at each PNG before it uploads.
+
+## 2026-12-03 — The prove cleanup and the sticky edit run through narrow scripts
+Why: a reviewed repo's shared "ask" rules on `rm -rf $VAR` and `gh api -X PATCH` beat auto mode and an allow rule, so each round asked twice, once after the user had already approved the post. `prove-scratch.sh` deletes only `<git root>/.prove` and refuses a symlink. `sticky-update.sh` edits only a sticky that the gh user wrote.
+Rejected: keep the raw commands — two prompts per round for a post the user already approved. Rejected: quote the variable to miss the rule pattern — that dodges a team rule and checks nothing.

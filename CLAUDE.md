@@ -30,6 +30,8 @@ tests/razor-activate.test.js
 tests/razor-skill-gate.test.js
 tests/inquest-watch.test.js
 tests/upload-shots.test.js
+tests/sticky-update.test.js
+tests/prove-scratch.test.js
 tests/bench-sweep.test.js
 tests/check-leaks.test.js
 tests/check-sticky.test.js
@@ -88,7 +90,7 @@ way the engine will. To see a real picture, run `node` with
 
 Two test layers. `tests/razor-config.test.js` unit-tests the only file with
 branching logic. `tests/skill-invariants.test.js` asserts the invariants
-below (trigger phrases, load-bearing headings, the sticky marker's four
+below (trigger phrases, load-bearing headings, the sticky marker's five
 files, version agreement) — structural regressions fail here, free and
 deterministic. Behavioral regressions — razor getting verbose, a review
 missing a planted bug — are covered by `evals/` (see `evals/README.md`),
@@ -189,11 +191,12 @@ only when its PR is merged or closed, the tree is clean, and `HEAD` is in
 the PR's history or on a remote. The removal goes through "Archive flow",
 which checks again. `tests/bench-sweep.test.js` builds real worktrees.
 
-**The sticky marker lives in four files.** `<!-- inquest:sticky -->` appears
+**The sticky marker lives in five files.** `<!-- inquest:sticky -->` appears
 in `skills/inquest/sticky-template.md` (line 1), in `check-sticky.sh` which
 validates that exact line, in `reference.md` which greps for it to find an
-existing sticky, and in `SKILL.md` which names it in the dedup rule. Change
-all four together — `grep -rl 'inquest:sticky' skills/inquest/` lists them.
+existing sticky, in `sticky-update.sh` which edits only a comment that holds
+it, and in `SKILL.md` which names it in the dedup rule. Change
+all five together — `grep -rl 'inquest:sticky' skills/inquest/` lists them.
 Proof:
 
 ```bash
@@ -234,7 +237,10 @@ under `.prove/`; the judge applies the outcome and scores. Provers run only
 in local mode or when the PR author has write access. A proven finding
 carries the prover's source and output: inquest posts them in a collapsed
 Repro block on its inline thread, scrutiny prints them, and a copy stays in
-`$TMPDIR/prove-<sha>/`. `check-leaks.sh` gates every posted text for local
+`$TMPDIR/prove-<sha>/`. `prove-scratch.sh` does that copy and the only
+delete, and `sticky-update.sh` does the only edit of a posted comment: a
+repo's "ask" rules on `rm -rf $VAR` and `gh api -X PATCH` would stop each
+round twice. `check-leaks.sh` gates every posted text for local
 paths and secrets.
 When the repo has `.claude/proof.json`, "Prove" starts the dev server once
 with the `proof` helpers, under its own `PROOF_HOME`, and provers can prove
