@@ -46,6 +46,8 @@ The prompt gives you one of two inputs.
 
 **Rescore**, after "Prove":
 
+- Repo, Scope, Criteria: the first-pass fields, so you can find REVIEW.md
+  and the diff. Absent when this is the same judge, continued by message.
 - First report: your first-pass report, verbatim. Absent when this is the
   same judge, continued by message.
 - Prover results: one block per proved finding, each headed by its location

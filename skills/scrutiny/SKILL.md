@@ -22,8 +22,10 @@ orchestrator: it resolves scope and criteria paths, dispatches four review
 lanes as fresh subagents, hands their reports to a fresh judge, and prints
 the result. It adds, drops, and regrades nothing — a session that wrote the
 diff cannot grade it. The lanes, the judge and the provers are the
-`occam:review-lane`, `occam:review-judge` and `occam:review-prover` agents;
-they find `review-core.md` themselves.
+`occam:review-lane`, `occam:review-judge` and `occam:review-prover` agents,
+which find `review-core.md` themselves. Any other agent type gets the Core
+path per "Dispatch": `${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md`,
+with the plugin root `${CLAUDE_PLUGIN_ROOT}`.
 
 On invocation, create one TodoWrite todo per phase (scope resolution,
 criteria paths resolved, four lanes dispatched, lanes returned with all
@@ -39,7 +41,7 @@ Arguments can appear in any order. Parse by format, not position:
   the skill picks a sensible default (see Phase 0).
 - `--staged` — review only staged changes (`git diff --cached`).
 - `--unstaged` — review only unstaged changes (`git diff`).
-- `--working` — review staged + unstaged combined (`git diff HEAD`), plus untracked files, per "Scope resolution" step 3 in `review-core.md`.
+- `--working` — review staged + unstaged combined (`git diff HEAD`).
 - `--full` — force full branch review even if a smaller scope was given.
 
 Examples:
@@ -63,7 +65,7 @@ the review.
 Resolve the inputs of "Load criteria" in `review-core.md` without running
 it: which of REVIEW.md, the CLAUDE.md chain and the stack checklist exist,
 and the pinned SHAs (or `HEAD` for a working-tree scope) the diff command
-needs. Run `git diff --stat` for the scope line, and list the untracked files next to the `--stat` output. Do not read the diff
+needs. Run `git diff --stat` for the scope line. Do not read the diff
 beyond that — the lanes read it.
 
 Then run "Load intent" in `review-core.md`. Its file path, or its

@@ -143,7 +143,7 @@ test('the review roles live in plugin agents with tool limits', () => {
   // the lists keep the Edit and Write tools from roles that must not change the tree; Skill lets a role load any skill.
   const roles = {
     'review-lane': { opener: 'You are one lane of an adversarial code review', tools: 'Read, Grep, Glob, Bash',
-      inputs: ['Repo', 'Scope', 'Untracked', 'Since', 'Purpose', 'Intent', 'Criteria', 'Lane'] },
+      inputs: ['Repo', 'Scope', 'Since', 'Purpose', 'Intent', 'Criteria', 'Lane'] },
     'review-judge': { opener: 'You are the judge of an adversarial code review', tools: 'Read, Grep, Glob, Bash',
       inputs: ['Prior threads', 'Lane reports', 'External pass', 'First report', 'Prover results'] },
     'review-prover': { opener: 'You are a prover in an adversarial code review', tools: 'Read, Grep, Glob, Bash, Write',
@@ -171,22 +171,13 @@ test('the review roles live in plugin agents with tool limits', () => {
   for (const l of ['result: proven | plausible | rejected', 'scope:', 'Never type a password']) {
     assert.ok(read('agents', 'review-prover.md').includes(l), `prover lost "${l}"`);
   }
+  // a fresh rescore judge must still find REVIEW.md and the diff to score.
+  const rescore = frontmatter(read('agents', 'review-judge.md')).body.split('**Rescore**')[1];
+  for (const f of ['Repo', 'Scope', 'Criteria', 'First report', 'Prover results']) {
+    assert.ok(rescore.includes(f), `judge rescore input lost ${f}`);
+  }
   // `python3 -I` and `-E` ignore PYTHONDONTWRITEBYTECODE, so only -B keeps __pycache__ out of Repo.
   assert.ok(/`-B`/.test(read('agents', 'review-prover.md')), 'prover can write __pycache__ under -I');
-});
-
-test('a working-tree review covers new untracked files', () => {
-  const core = read('skills', 'scrutiny', 'review-core.md');
-  const scope = core.slice(core.indexOf('\n## Scope resolution\n'), core.indexOf('\n## Load criteria\n'));
-  // `git diff HEAD` alone skips a new file, such as a hand-written migration.
-  assert.ok(scope.includes('git ls-files --others --exclude-standard'), 'working-tree scope skips untracked files');
-  // a filename is data: it goes in its own field, read with the Read tool, never into the Scope command.
-  assert.ok(scope.includes('`Untracked:`') && !/in `Scope:`/.test(scope), 'untracked names go into the Scope command');
-  assert.ok(scope.includes('.prove/') && /binary/.test(scope), 'untracked files are not filtered');
-  assert.ok(/\n- `Untracked:`/.test(core), 'Lane fields lost the Untracked line');
-  const skill = read('skills', 'scrutiny', 'SKILL.md');
-  assert.match(skill, /--working` —[^\n]*untracked/, '--working skips untracked files');
-  assert.match(skill, /untracked files next to the `--stat`/, 'the scope line omits untracked files');
 });
 
 test('every core section a caller names exists as a heading', () => {
@@ -546,4 +537,30 @@ test('the prove scratch and the sticky edit go through their scripts', () => {
   const ref = read('skills', 'inquest', 'reference.md');
   assert.match(ref, /sticky-update\.sh/, 'the sticky update lost its script');
   assert.doesNotMatch(ref, /-X PATCH|--method PATCH/, 'the sticky update must not PATCH by hand');
+});
+
+test('core sends each agent exactly the inputs its file names', () => {
+  const core = read('skills', 'scrutiny', 'review-core.md');
+  const section = (h) => core.slice(core.indexOf(`\n### ${h}\n`), core.indexOf('\n#', core.indexOf(`\n### ${h}\n`) + 2));
+  const coreNames = (h) => new Set(section(h).split('\n').filter(l => l.startsWith('- '))
+    .flatMap(l => [...l.matchAll(/`([A-Z][A-Za-z ]*):`/g)].map(m => m[1])));
+  const agentNames = (a) => new Set(frontmatter(read('agents', `${a}.md`)).body.split('\n')
+    .filter(l => /^- [A-Z][A-Za-z ,]*:/.test(l))
+    .flatMap(l => l.slice(2, l.indexOf(':')).split(', ')));
+  for (const [h, a] of [['Lane fields', 'review-lane'], ['Judge fields', 'review-judge'], ['Prover fields', 'review-prover']]) {
+    assert.deepStrictEqual([...coreNames(h)].sort(), [...agentNames(a)].sort(), `${h} and ${a} disagree`);
+  }
+});
+
+test('scrutiny gives the orchestrator the resolved Core path for text-read agents', () => {
+  const skill = read('skills', 'scrutiny', 'SKILL.md');
+  // the orchestrator reads review-core.md as text; a cwd guess can hit the copy the diff changed.
+  assert.ok(skill.includes('${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md'), 'scrutiny lost the absolute Core path');
+  const core = read('skills', 'scrutiny', 'review-core.md');
+  const judge = core.slice(core.indexOf('\n## Judge\n'), core.indexOf('\n### Declines\n'));
+  // the agent file owns the rescore rule; a second wording in core drifts.
+  assert.ok(!/regrades again/.test(judge), 'core repeats the rescore rule');
+  const decision = read('docs', 'decisions.md').split('## 2026-12-09 — The review roles live in plugin agents')[1];
+  assert.ok(/Edit tool from every role and the Write tool from lanes and the judge/.test(decision),
+    'the decision misstates which tools each role loses');
 });

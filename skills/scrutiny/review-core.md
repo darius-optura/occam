@@ -18,11 +18,7 @@ When no scope flag is provided:
    Resolve `<default>` via `git symbolic-ref refs/remotes/origin/HEAD` →
    strip `refs/remotes/origin/` prefix; fall back to `main` if that fails.
 3. Else (on the default branch with no PR), review the working tree —
-   `git diff HEAD` (staged + unstaged combined), plus each untracked file
-   that `git ls-files --others --exclude-standard` lists, read whole as a
-   new file. Leave out `.prove/`, the files "Skip" names, and binary files.
-   Name the untracked files in the scope line, and send them in
-   `Untracked:`, never in the `Scope:` command.
+   `git diff HEAD` (staged + unstaged combined).
 4. If even that is empty, stop and tell the user there is nothing to review.
 
 State the scope you chose in one line at the start of the review so the
@@ -274,7 +270,6 @@ except `Lane:`:
 
 - `Repo:` absolute path to the checkout or worktree
 - `Scope:` exact git diff command with pinned SHAs, e.g. `git diff <BASE_SHA>...<HEAD_SHA>`
-- `Untracked:` the untracked files from "Scope resolution" step 3, one path per line, or `none`
 - `Since:` `git diff <PREV_SHA>..<HEAD_SHA>` on a later round, or `none`
 - `Purpose:` one line — PR title, or `no stated purpose (working tree)`
 - `Intent:` absolute path to the intent file from "Load intent", or `none — <reason>`
@@ -307,8 +302,8 @@ verbatim, any external pass output verbatim (Codex), and the same `Repo` /
 5. **Scores.** After "Prove", the orchestrator sends the prover results to
    the judge. Use SendMessage to the same judge with `Prover results:` when
    the session has it; else start a fresh `occam:review-judge` with
-   `First report:` and `Prover results:`. Either way the judge applies the
-   outcomes in "Prove" and runs "Score", and never dedups or regrades again.
+   `Repo:`, `Scope:`, `Criteria:`, `First report:` and `Prover results:`.
+   Either way the judge applies the outcomes in "Prove" and runs "Score".
 
 ### Declines
 
@@ -336,8 +331,9 @@ Send these to `occam:review-judge`, one line each:
 
 After "Prove", the rescore input (step 5 above):
 
-- `First report:` the judge's first report, verbatim; leave it out when you
-  continue the same judge by SendMessage
+- `Repo:`, `Scope:`, `Criteria:` as in the first pass, and `First report:`
+  the judge's first report, verbatim; leave all four out when you continue
+  the same judge by SendMessage
 - `Prover results:` one block per proved finding, each headed by its location
 
 The steps and the return shape live in

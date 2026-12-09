@@ -291,7 +291,7 @@ A force-push that drops `PREV` from the history gives `Since: none`; the
 full diff still runs.
 
 Then run "Dispatch" in `$CORE`: send the Lane fields — the worktree path,
-`git diff <BASE_SHA>...<HEAD_SHA>`, `Untracked: none`, the `Since:` line, the PR title, the intent file path or
+`git diff <BASE_SHA>...<HEAD_SHA>`, the `Since:` line, the PR title, the intent file path or
 `none — <reason>`,
 and the criteria paths — to lanes A, B, C and D in one message as fresh
 `occam:review-lane` agents (lane D on `code-simplifier` when listed, per
