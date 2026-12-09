@@ -18,7 +18,9 @@ When no scope flag is provided:
    Resolve `<default>` via `git symbolic-ref refs/remotes/origin/HEAD` →
    strip `refs/remotes/origin/` prefix; fall back to `main` if that fails.
 3. Else (on the default branch with no PR), review the working tree —
-   `git diff HEAD` (staged + unstaged combined).
+   `git diff HEAD` (staged + unstaged combined), plus each untracked file
+   that `git ls-files --others --exclude-standard` lists, read whole as a
+   new file. Name those files in the scope line and in `Scope:`.
 4. If even that is empty, stop and tell the user there is nothing to review.
 
 State the scope you chose in one line at the start of the review so the

@@ -165,7 +165,15 @@ test('the review roles live in plugin agents with tool limits', () => {
   assert.ok(read('agents', 'review-judge.md').includes('Score: pending prove'), 'judge lost the prove hand-off');
   for (const l of ['result: proven | plausible | rejected', 'scope:', 'Never type a password']) {
     assert.ok(read('agents', 'review-prover.md').includes(l), `prover lost "${l}"`);
-  }
+  }  // `python3 -I` and `-E` ignore PYTHONDONTWRITEBYTECODE, so only -B keeps __pycache__ out of Repo.
+  assert.ok(/`-B`/.test(read('agents', 'review-prover.md')), 'prover can write __pycache__ under -I');
+});
+
+test('a working-tree review covers new untracked files', () => {
+  const core = read('skills', 'scrutiny', 'review-core.md');
+  const scope = core.slice(core.indexOf('\n## Scope resolution\n'), core.indexOf('\n## Load criteria\n'));
+  // `git diff HEAD` alone skips a new file, such as a hand-written migration.
+  assert.ok(scope.includes('git ls-files --others --exclude-standard'), 'working-tree scope skips untracked files');
 });
 
 test('every core section a caller names exists as a heading', () => {
