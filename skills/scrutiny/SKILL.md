@@ -39,7 +39,7 @@ Arguments can appear in any order. Parse by format, not position:
   the skill picks a sensible default (see Phase 0).
 - `--staged` — review only staged changes (`git diff --cached`).
 - `--unstaged` — review only unstaged changes (`git diff`).
-- `--working` — review staged + unstaged combined (`git diff HEAD`).
+- `--working` — review staged + unstaged combined (`git diff HEAD`), plus untracked files, per "Scope resolution" step 3 in `review-core.md`.
 - `--full` — force full branch review even if a smaller scope was given.
 
 Examples:
@@ -63,7 +63,7 @@ the review.
 Resolve the inputs of "Load criteria" in `review-core.md` without running
 it: which of REVIEW.md, the CLAUDE.md chain and the stack checklist exist,
 and the pinned SHAs (or `HEAD` for a working-tree scope) the diff command
-needs. Run `git diff --stat` for the scope line. Do not read the diff
+needs. Run `git diff --stat` for the scope line, and list the untracked files next to the `--stat` output. Do not read the diff
 beyond that — the lanes read it.
 
 Then run "Load intent" in `review-core.md`. Its file path, or its

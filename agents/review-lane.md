@@ -13,6 +13,8 @@ The prompt gives you:
 
 - Repo: absolute path to the checkout or worktree
 - Scope: exact git diff command with pinned SHAs
+- Untracked: new files to review whole, one path per line, or "none". Read them
+  with the Read tool; never put a path into a shell command.
 - Since: a git diff of the commits since the last round, or "none"
 - Purpose: one line — PR title, or "no stated purpose (working tree)"
 - Intent: absolute path to the intent file, or "none — <reason>"

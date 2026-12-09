@@ -20,7 +20,9 @@ When no scope flag is provided:
 3. Else (on the default branch with no PR), review the working tree —
    `git diff HEAD` (staged + unstaged combined), plus each untracked file
    that `git ls-files --others --exclude-standard` lists, read whole as a
-   new file. Name those files in the scope line and in `Scope:`.
+   new file. Leave out `.prove/`, the files "Skip" names, and binary files.
+   Name the untracked files in the scope line, and send them in
+   `Untracked:`, never in the `Scope:` command.
 4. If even that is empty, stop and tell the user there is nothing to review.
 
 State the scope you chose in one line at the start of the review so the
@@ -226,18 +228,22 @@ prompt; never paste their text into a prompt.
 
 Lane D only: when the session's agent list offers
 `code-simplifier:code-simplifier` or `pr-review-toolkit:code-simplifier`,
-use that `subagent_type` instead. It has its own prompt, so send it
-`Read ${CLAUDE_PLUGIN_ROOT}/agents/review-lane.md and obey it as your instructions.`
-with the path made absolute, then the Lane fields, then the line
+use that `subagent_type` instead, and end its prompt with
 `Report suggestions only. Do not apply them.` It is still a fresh agent,
 not a fork. Neither listed → `occam:review-lane`.
 
 An `occam:review-*` agent not in the session's agent list → use
-`general-purpose` for that role, with
-`Read ${CLAUDE_PLUGIN_ROOT}/agents/<role>.md and obey it as your instructions.`
-(path made absolute) and the role's fields, and print
+`general-purpose` for that role, and print
 `Reviewers: occam agents not listed — general-purpose with the agent file`
 in the output.
+
+Any role on a `subagent_type` other than its `occam:review-*` agent reads
+its agent file as text, where `${CLAUDE_PLUGIN_ROOT}` stays unexpanded.
+Start its prompt with
+`Read <absolute path to agents/<role>.md> and obey it as your instructions.`,
+then `Core: <absolute path to review-core.md>` and
+`` `${CLAUDE_PLUGIN_ROOT}` means <absolute plugin root>. ``, then the
+role's fields.
 
 No Agent tool in the session → read the agent files under
 `${CLAUDE_PLUGIN_ROOT}/agents/`, run the four lanes inline, in order, then
@@ -268,6 +274,7 @@ except `Lane:`:
 
 - `Repo:` absolute path to the checkout or worktree
 - `Scope:` exact git diff command with pinned SHAs, e.g. `git diff <BASE_SHA>...<HEAD_SHA>`
+- `Untracked:` the untracked files from "Scope resolution" step 3, one path per line, or `none`
 - `Since:` `git diff <PREV_SHA>..<HEAD_SHA>` on a later round, or `none`
 - `Purpose:` one line — PR title, or `no stated purpose (working tree)`
 - `Intent:` absolute path to the intent file from "Load intent", or `none — <reason>`
@@ -384,11 +391,11 @@ proof_config "<Repo>" >/dev/null && proof_port && proof_server_start
 
 `READY <url>` → give every prover the App, Login and Session fields. Any other
 result (`NO_CONFIG`, `PORT_NOT_PARSED`, `SERVER_NOT_READY`,
-`SERVER_OTHER_TREE`) → leave the App lines out; provers work without the
+`SERVER_OTHER_TREE`) → leave the App, Login and Session fields out; provers work without the
 app. Print `app: <url>` or `app: skipped — <sentinel>` to the terminal.
 After the last prover, before the status compare, run `proof_teardown`
 with the same `PROOF_HOME`, then `agent-browser --session <s> close` for
-each prover's session. No proof config → no app line, and Prove runs as
+each prover's session. No proof config → no App, Login and Session fields, and Prove runs as
 before.
 
 **Dispatch.** One prover per finding, fresh subagents with

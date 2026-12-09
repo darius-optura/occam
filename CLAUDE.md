@@ -210,7 +210,8 @@ marker.
 
 **The review core is shared by heading.**
 `skills/scrutiny/review-core.md` is the single source of truth for the
-review engine; both `scrutiny` and `inquest` run its sections by name.
+review engine; both `scrutiny` and `inquest` run its sections by name, and the lane and
+judge agents in `agents/` read its sections by name.
 Renaming a heading there breaks a caller with no error. The load-bearing
 headings:
 
@@ -229,9 +230,11 @@ incomplete.
 lanes to fresh `occam:review-lane` agents (lane D to the `code-simplifier`
 agent when the session lists it, suggestions only) and "Judge" merges and scores in
 a fresh `occam:review-judge`; the calling session only orchestrates. The
-files in `agents/` are the only copy of each role's prompt, and their
-`tools:` lists keep Edit out of every role and Write out of lanes and the
-judge. `review-core.md` lists the fields each agent gets. An agent missing
+files in `agents/` are the only copy of each role's prompt. Their `tools:`
+lists remove the Edit tool from every occam agent and the Write tool from
+lanes and the judge; Bash can still write, so "Do not modify files" stays
+the guard. Lane D on `code-simplifier` keeps its own tools; only its
+suggestions-only line stops it from editing. `review-core.md` lists the fields each agent gets. An agent missing
 from the session's list → `general-purpose` with the agent file, printed. A session that wrote the
 diff grades its own plan, so `fork` is forbidden and the orchestrator may
 not add, drop, or regrade a finding. The lanes together must own all eight

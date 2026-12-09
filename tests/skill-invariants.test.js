@@ -102,6 +102,11 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
   // code-simplifier has its own prompt; without the agent file it reviews with no stance or return shape.
   assert.ok(dispatch.includes('agents/review-lane.md') && dispatch.includes('Report suggestions only. Do not apply them.'),
     'lane D lost its agent file or its suggestions-only line');
+  // an agent that reads its file as text sees ${CLAUDE_PLUGIN_ROOT} unexpanded and must not guess Core.
+  assert.strictEqual(dispatch.split('obey it as your instructions').length, 2, 'not exactly one read-and-obey rule');
+  const obey = dispatch.match(/obey it as your instructions[\s\S]{0,400}/g);
+  assert.ok(/`Core: <absolute path/.test(obey[0]) && /CLAUDE_PLUGIN_ROOT\}` means/.test(obey[0]),
+    'the read-and-obey rule sends no resolved Core path');
   // the four lanes must still add up to the eight distrust passes and five categories.
   const lanes = dispatch.slice(dispatch.indexOf('### Lanes'), dispatch.indexOf('### Lane fields'));
   for (const pass of ['1 Tests weakened', '2 Auth missing/bypassed', '3 Hardcoded secrets',
@@ -114,7 +119,7 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
   }
   // the silent fallback is the failure mode; the loud one is allowed.
   assert.ok(dispatch.includes('Reviewers: in-session (no Agent tool)'), 'Dispatch lost the fallback line');
-  // the inline run has no brief left in core; it must still find the role text.
+  // the inline fallback has no role text in core; it must read the agent files.
   const inline = dispatch.slice(dispatch.indexOf('No Agent tool in the session'));
   assert.ok(/\$\{CLAUDE_PLUGIN_ROOT\}\/agents\//.test(inline.slice(0, 600)), 'inline fallback lost the agent files');
   // both callers route the review through Dispatch and Judge, and neither runs "Review" itself.
@@ -135,14 +140,14 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
 });
 
 test('the review roles live in plugin agents with tool limits', () => {
-  // a lane or judge with Edit or Write can change the code it grades; Skill lets it load any skill.
+  // the lists keep the Edit and Write tools from roles that must not change the tree; Skill lets a role load any skill.
   const roles = {
     'review-lane': { opener: 'You are one lane of an adversarial code review', tools: 'Read, Grep, Glob, Bash',
-      inputs: ['Repo', 'Scope', 'Since', 'Purpose', 'Intent', 'Criteria', 'Lane'] },
+      inputs: ['Repo', 'Scope', 'Untracked', 'Since', 'Purpose', 'Intent', 'Criteria', 'Lane'] },
     'review-judge': { opener: 'You are the judge of an adversarial code review', tools: 'Read, Grep, Glob, Bash',
-      inputs: ['Prior threads', 'Lane reports', 'External pass', 'Intent', 'First report', 'Prover results'] },
+      inputs: ['Prior threads', 'Lane reports', 'External pass', 'First report', 'Prover results'] },
     'review-prover': { opener: 'You are a prover in an adversarial code review', tools: 'Read, Grep, Glob, Bash, Write',
-      inputs: ['Scratch', 'App', 'Login', 'Session', 'Finding'] },
+      inputs: ['Repo', 'Scope', 'Scratch', 'App', 'Login', 'Session', 'Finding'] },
   };
   for (const [name, r] of Object.entries(roles)) {
     const { fm, body } = frontmatter(read('agents', `${name}.md`));
@@ -157,7 +162,7 @@ test('the review roles live in plugin agents with tool limits', () => {
     if (name !== 'review-prover') {
       assert.ok(body.includes('${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md'), `${name} cannot find Core`);
     }
-    for (const i of r.inputs) assert.ok(body.includes(i), `${name} lost input ${i}`);
+    for (const i of r.inputs) assert.ok(body.includes(`\n- ${i}:`), `${name} lost input ${i}`);
   }
   // a fresh judge on rescore must not dedup or regrade its own report.
   assert.match(frontmatter(read('agents', 'review-judge.md')).body, /skip dedup, verify and grade/);
@@ -165,7 +170,8 @@ test('the review roles live in plugin agents with tool limits', () => {
   assert.ok(read('agents', 'review-judge.md').includes('Score: pending prove'), 'judge lost the prove hand-off');
   for (const l of ['result: proven | plausible | rejected', 'scope:', 'Never type a password']) {
     assert.ok(read('agents', 'review-prover.md').includes(l), `prover lost "${l}"`);
-  }  // `python3 -I` and `-E` ignore PYTHONDONTWRITEBYTECODE, so only -B keeps __pycache__ out of Repo.
+  }
+  // `python3 -I` and `-E` ignore PYTHONDONTWRITEBYTECODE, so only -B keeps __pycache__ out of Repo.
   assert.ok(/`-B`/.test(read('agents', 'review-prover.md')), 'prover can write __pycache__ under -I');
 });
 
@@ -174,6 +180,13 @@ test('a working-tree review covers new untracked files', () => {
   const scope = core.slice(core.indexOf('\n## Scope resolution\n'), core.indexOf('\n## Load criteria\n'));
   // `git diff HEAD` alone skips a new file, such as a hand-written migration.
   assert.ok(scope.includes('git ls-files --others --exclude-standard'), 'working-tree scope skips untracked files');
+  // a filename is data: it goes in its own field, read with the Read tool, never into the Scope command.
+  assert.ok(scope.includes('`Untracked:`') && !/in `Scope:`/.test(scope), 'untracked names go into the Scope command');
+  assert.ok(scope.includes('.prove/') && /binary/.test(scope), 'untracked files are not filtered');
+  assert.ok(/\n- `Untracked:`/.test(core), 'Lane fields lost the Untracked line');
+  const skill = read('skills', 'scrutiny', 'SKILL.md');
+  assert.match(skill, /--working` —[^\n]*untracked/, '--working skips untracked files');
+  assert.match(skill, /untracked files next to the `--stat`/, 'the scope line omits untracked files');
 });
 
 test('every core section a caller names exists as a heading', () => {
@@ -193,6 +206,13 @@ test('every core section a caller names exists as a heading', () => {
     for (const ref of refs) {
       assert.ok(headings.has(ref), `${caller} names "${ref}" — not a review-core heading`);
     }
+  }
+  // the agents name Core sections as capitalised quotes: "Skip", "Declines", "Prove".
+  for (const agent of ['review-lane', 'review-judge']) {
+    const refs = [...frontmatter(read('agents', `${agent}.md`)).body.matchAll(/"([A-Z][^"]*)"/g)]
+      .map(m => m[1].replace(/\s+/g, ' '));
+    assert.ok(refs.length > 0, `${agent} no longer references the core at all`);
+    for (const ref of refs) assert.ok(headings.has(ref), `${agent} names "${ref}" — not a review-core heading`);
   }
 });
 
