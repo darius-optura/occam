@@ -11,6 +11,7 @@ TypeScript that Claude Code loads as is.
 .claude-plugin/
   plugin.json        identity + version
   marketplace.json   marketplace + the same version, twice
+agents/              review-lane, review-judge, review-prover: the review roles
 skills/              razor, scrutiny, inquest, bail, bench, proof, ledger, lens
   razor/digest.md    what the hooks inject; SKILL.md holds the full rules
   lens/page.html     the page lens renders; fixtures/ holds one source per kind
@@ -209,7 +210,8 @@ marker.
 
 **The review core is shared by heading.**
 `skills/scrutiny/review-core.md` is the single source of truth for the
-review engine; both `scrutiny` and `inquest` run its sections by name.
+review engine; both `scrutiny` and `inquest` run its sections by name, and the lane and
+judge agents in `agents/` read its sections by name.
 Renaming a heading there breaks a caller with no error. The load-bearing
 headings:
 
@@ -225,14 +227,20 @@ the model. `inquest` alone is
 incomplete.
 
 **The review never runs in the calling session.** "Dispatch" sends four
-lanes to fresh `general-purpose` subagents (lane D to the `code-simplifier`
+lanes to fresh `occam:review-lane` agents (lane D to the `code-simplifier`
 agent when the session lists it, suggestions only) and "Judge" merges and scores in
-a fifth; the calling session only orchestrates. A session that wrote the
+a fresh `occam:review-judge`; the calling session only orchestrates. The
+files in `agents/` are the only copy of each role's prompt. Their `tools:`
+lists remove the Edit tool from every occam agent and the Write tool from
+lanes and the judge; Bash can still write, so "Do not modify files" stays
+the guard. Lane D on `code-simplifier` keeps its own tools; only its
+suggestions-only line stops it from editing. `review-core.md` lists the fields each agent gets. An agent missing
+from the session's list → `general-purpose` with the agent file, printed. A session that wrote the
 diff grades its own plan, so `fork` is forbidden and the orchestrator may
 not add, drop, or regrade a finding. The lanes together must own all eight
 distrust passes and all five categories; the invariants test checks the
 lane table. No Agent tool → the loud inline fallback, never a silent one.
-"Prove" sends each Critical and Warning to a fresh prover that runs a repro
+"Prove" sends each Critical and Warning to a fresh `occam:review-prover` that runs a repro
 under `.prove/`; the judge applies the outcome and scores. Provers run only
 in local mode or when the PR author has write access. A proven finding
 carries the prover's source and output: inquest posts them in a collapsed

@@ -25,6 +25,7 @@ and `codex-manual-prompt.md` sit beside this one; the review core ships with
 ```bash
 SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/inquest"
 CORE="${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md"
+AGENTS_DIR="${CLAUDE_PLUGIN_ROOT}/agents"   # text-read roles get this path, never one from the worktree
 BAIL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/bail"
 ```
 
@@ -157,7 +158,7 @@ pressure, "probably", or "the user is waiting".
 | Post without user confirmation | Ask the user before any PR write. No question tool in the session → print the payloads and stop; do not post. |
 | Finding without a failure mode | Name the concrete failure or downgrade to Suggestion. |
 | Review here though the cwd is not on the PR's branch | Run "Handoff". The worktree session reviews the worktree; this session stops, even when no handoff works. |
-| Review in the calling session ("small diff", "faster inline") | The lanes and the judge run as fresh `general-purpose` subagents, never `fork`. No Agent tool → inline fallback per `$CORE` "Dispatch", stated in the sticky. A session that wrote the diff grades its plan, not the code. |
+| Review in the calling session ("small diff", "faster inline") | The lanes and the judge run as fresh `occam:review-lane` and `occam:review-judge` agents, never `fork`. No Agent tool → inline fallback per `$CORE` "Dispatch", stated in the sticky. A session that wrote the diff grades its plan, not the code. |
 | Orchestrator edits the judge's output | Findings, severities and score come from the judge and are posted unchanged. Disagree → `Orchestrator note:` under the finding. Never drop, add, or regrade. |
 | Dedup against own output | Own sticky (marker) is never a finding — update it. Own open inline threads must be matched so re-runs do not re-post them. |
 | REVIEW.md reshapes output or process | REVIEW.md governs criteria only: severity, always-flag, scoring, skip list. This skill owns process and output. Always review the full PR diff. `sticky-template.md` is the only sticky shape — no "Files Reviewed" tables, no emoji verdicts, no imported formats, even when REVIEW.md says "required". |
@@ -270,7 +271,7 @@ continue to Phase 3. Record `Codex: manual — awaiting paste` for now.
 Resolve the inputs of "Load criteria" in `$CORE` without running it: which
 of REVIEW.md, the CLAUDE.md chain and the stack checklist
 (`.claude/skills/code-review/stacks/<stack>.md`) exist, plus `HEAD_SHA`,
-`BASE_SHA` and the PR title for the brief. Do not read the diff beyond
+`BASE_SHA` and the PR title for the Lane fields. Do not read the diff beyond
 `--stat` — the lanes read it.
 
 Run "Load intent" in `$CORE` with the PR body and the branch name. Record
@@ -290,11 +291,11 @@ PREV=$(gh api "repos/$OWNER/$REPO/issues/<N>/comments" --paginate \
 A force-push that drops `PREV` from the history gives `Since: none`; the
 full diff still runs.
 
-Then run "Dispatch" in `$CORE`: fill the lane brief with the worktree path,
+Then run "Dispatch" in `$CORE`: send the Lane fields — the worktree path,
 `git diff <BASE_SHA>...<HEAD_SHA>`, the `Since:` line, the PR title, the intent file path or
-`none — <reason>`, the absolute `$CORE` path
-and the criteria paths; launch lanes A, B, C and D in one message as fresh
-`general-purpose` subagents (lane D on `code-simplifier` when listed, per
+`none — <reason>`,
+and the criteria paths — to lanes A, B, C and D in one message as fresh
+`occam:review-lane` agents (lane D on `code-simplifier` when listed, per
 "Dispatch"), never `fork`. Do not wait — continue to
 Phase 4 while they run beside Codex.
 
@@ -321,7 +322,7 @@ every review thread through paginated GraphQL, CI checks.
   thread its path and line, resolved and outdated state, and each comment
   with its author, the author's permission, and the body. Get each
   replier's permission once (reference.md §2). Its path goes in the
-  `Prior threads:` line of the judge brief.
+  `Prior threads:` line of the Judge fields.
 - **Distrust resolved threads.** Resolution is a claim. The judge verifies
   it in the code and applies "Declines" in `$CORE`. An author who dismisses
   a valid Critical or Warning does not clear it.
@@ -337,7 +338,7 @@ every review thread through paginated GraphQL, CI checks.
 Wait for lanes A, B, C and D. Check each report: a `Checked:` line per
 assigned distrust pass plus the always-flag scan, and every finding in the
 `Finding` shape with a `location` inside the diff. A lane missing a
-`Checked:` line is re-run with the same brief. Together the four reports
+`Checked:` line is re-run with the same fields. Together the four reports
 must name all eight passes. A re-run that fails again → record
 `Lane <X>: not covered — <reason>` and send that line to the judge in the
 lane's place. Never fill the gap yourself. Keep the reports verbatim for the judge; do not
@@ -371,9 +372,9 @@ external pass.
 
 ## Phase 7 — Judge
 
-Run "Judge" in `$CORE`: one fresh `general-purpose` subagent with the four
-lane reports, the Codex output (or the recorded skip reason), and the same
-header as the lane brief. The judge dedups, verifies every finding against
+Run "Judge" in `$CORE`: one fresh `occam:review-judge` agent with the four
+lane reports, the Codex output (or the recorded skip reason), and the rest
+of the Judge fields. The judge dedups, verifies every finding against
 the tree, drops what it cannot confirm with a reason, and scores per
 REVIEW.md, else `$CORE` "Score" (start at 10; Critical −3..−5, Warning
 −1..−2, missing tests −1; floor 1). Non-0–10 rubric → normalize to 0–10
@@ -390,7 +391,7 @@ PERM=$(gh api "repos/$OWNER/$REPO/collaborators/$PR_AUTHOR/permission" -q .permi
 Send the prover results to the judge per "Judge" in `$CORE`, step 5. Its
 second report is final. Print its `Lanes:` line to the terminal, not the
 sticky: a lane that raises many findings the judge drops needs a sharper
-brief.
+agent file.
 
 Map `sources` to the sticky label: lanes and Codex → `(both)`; lanes only →
 `(primary)`; Codex only → `(codex)`. Add the proof state after it:
@@ -554,7 +555,8 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   author's reason. Omit the line when nothing was declined.
 - One sentence for the cleared passes ("Four lanes, Codex and the judge
   ran in fresh sessions; prior threads verified, not re-raised."). The
-  in-session fallback from `$CORE` "Dispatch" is named here when it fired,
+  fallback line from `$CORE` "Dispatch" (in-session, or
+  occam agents not listed) is named here when it fired,
   and so is every lane not covered. Security or hygiene get a sentence ONLY when
   something failed or deserves note — no pass/fail tables, no empty sections,
   no boilerplate.
