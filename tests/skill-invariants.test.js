@@ -125,6 +125,12 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
         `${caller} does not run "${section}"`);
     }
     assert.ok(/regrades nothing/.test(body), `${caller} lost the orchestrator rule`);
+    // callers dispatch the agents and send fields; a pasted brief would be a second copy.
+    for (const agent of ['occam:review-lane', 'occam:review-judge']) {
+      assert.ok(body.includes(agent), `${caller} does not dispatch ${agent}`);
+    }
+    assert.ok(!body.includes('`general-purpose` subagents (lane D'), `${caller} still dispatches general-purpose lanes`);
+    assert.ok(!/fill the lane brief/.test(body), `${caller} still fills the lane brief`);
   }
 });
 

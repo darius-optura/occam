@@ -21,8 +21,9 @@ The review itself never runs in this session. This session is the
 orchestrator: it resolves scope and criteria paths, dispatches four review
 lanes as fresh subagents, hands their reports to a fresh judge, and prints
 the result. It adds, drops, and regrades nothing — a session that wrote the
-diff cannot grade it. The briefs need `review-core.md` as an absolute
-path: `${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md`.
+diff cannot grade it. The lanes, the judge and the provers are the
+`occam:review-lane`, `occam:review-judge` and `occam:review-prover` agents;
+they find `review-core.md` themselves.
 
 On invocation, create one TodoWrite todo per phase (scope resolution,
 criteria paths resolved, four lanes dispatched, lanes returned with all
@@ -66,20 +67,20 @@ needs. Run `git diff --stat` for the scope line. Do not read the diff
 beyond that — the lanes read it.
 
 Then run "Load intent" in `review-core.md`. Its file path, or its
-`Intent: none — <reason>` line, goes in the lane brief.
+`Intent: none — <reason>` line, goes in the Lane fields.
 
 ## Phase 2: Dispatch
 
-Run "Dispatch" in `review-core.md`: fill the lane brief once, with
-`Since: none`, launch lanes
-A, B, C and D in one message as fresh `general-purpose` subagents (lane D
+Run "Dispatch" in `review-core.md`: send the Lane fields, with
+`Since: none`, to lanes
+A, B, C and D in one message as fresh `occam:review-lane` agents (lane D
 on `code-simplifier` when listed, per "Dispatch"), never `fork`. When they return, confirm every lane printed a `Checked:` line for
 each of its passes; re-run a lane that did not. No Agent tool → the inline
 fallback in "Dispatch", and its `Reviewers:` line in the output.
 
 ## Phase 3: Judge
 
-Run "Judge" in `review-core.md` with the four lane reports verbatim,
+Run "Judge" in `review-core.md`: one fresh `occam:review-judge` with the four lane reports verbatim,
 `External pass: none` and `Prior threads: none`. Run "Review" in `review-core.md` only through the
 lanes and the judge, never here.
 
