@@ -197,3 +197,7 @@ Rejected: a branch of screenshots in the repo — it writes to the author's repo
 ## 2026-12-03 — The prove cleanup and the sticky edit run through narrow scripts
 Why: a reviewed repo's shared "ask" rules on `rm -rf $VAR` and `gh api -X PATCH` beat auto mode and an allow rule, so each round asked twice, once after the user had already approved the post. `prove-scratch.sh` deletes only `<git root>/.prove` and refuses a symlink. `sticky-update.sh` edits only a sticky that the gh user wrote.
 Rejected: keep the raw commands — two prompts per round for a post the user already approved. Rejected: quote the variable to miss the rule pattern — that dodges a team rule and checks nothing.
+
+## 2026-12-09 — The review roles live in plugin agents
+Why: the lane, judge and prover briefs sat in `review-core.md` as templates the orchestrator copied verbatim into `general-purpose` subagents, and only a sentence kept a lane from editing. `agents/review-lane.md`, `review-judge.md` and `review-prover.md` now hold each role's prompt once, with a `tools:` list the harness enforces; `review-core.md` lists the fields to send. Lane D still uses `code-simplifier` first and tells it to read the lane agent file. The agents get no Skill tool: with razor on they still get the digest at SubagentStart.
+Rejected: four lane agents — the same text four times. Keeping the prover as a brief — two dispatch patterns for one engine.
