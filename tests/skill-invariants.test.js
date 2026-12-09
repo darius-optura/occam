@@ -87,10 +87,23 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
   const core = read('skills', 'scrutiny', 'review-core.md');
   const dispatch = core.slice(core.indexOf('\n## Dispatch\n'), core.indexOf('\n## Score\n'));
   // a fork inherits the author's context, which is the bias this exists to remove.
-  assert.ok(dispatch.includes('`subagent_type: general-purpose`'), 'Dispatch lost the subagent type');
+  for (const agent of ['occam:review-lane', 'occam:review-judge', 'occam:review-prover']) {
+    assert.ok(dispatch.includes(`\`subagent_type: ${agent}\``), `Dispatch lost the subagent type ${agent}`);
+  }
   assert.ok(/never `fork`/.test(dispatch), 'Dispatch no longer forbids fork');
+  // the agent files are the only copy of each role's prompt.
+  for (const opener of ['You are one lane of an adversarial code review', 'You are the judge of',
+                        'You are a prover in']) {
+    assert.ok(!core.includes(opener), `review-core still carries a brief: "${opener}"`);
+  }
+  // an agent missing from the list falls back loudly, never to a bare general-purpose agent.
+  assert.ok(dispatch.includes('occam agents not listed — general-purpose with the agent file'),
+    'Dispatch lost the agent-not-listed fallback line');
+  // code-simplifier has its own prompt; without the agent file it reviews with no stance or return shape.
+  assert.ok(dispatch.includes('agents/review-lane.md') && dispatch.includes('Report suggestions only. Do not apply them.'),
+    'lane D lost its agent file or its suggestions-only line');
   // the four lanes must still add up to the eight distrust passes and five categories.
-  const lanes = dispatch.slice(dispatch.indexOf('### Lanes'), dispatch.indexOf('### Lane brief'));
+  const lanes = dispatch.slice(dispatch.indexOf('### Lanes'), dispatch.indexOf('### Lane fields'));
   for (const pass of ['1 Tests weakened', '2 Auth missing/bypassed', '3 Hardcoded secrets',
                       '4 Dead "compat" code', '5 Scope smuggling', '6 Missing input validation',
                       '7 Comment rot', '8 Over-building (YAGNI)']) {
@@ -101,6 +114,9 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
   }
   // the silent fallback is the failure mode; the loud one is allowed.
   assert.ok(dispatch.includes('Reviewers: in-session (no Agent tool)'), 'Dispatch lost the fallback line');
+  // the inline run has no brief left in core; it must still find the role text.
+  const inline = dispatch.slice(dispatch.indexOf('No Agent tool in the session'));
+  assert.ok(/\$\{CLAUDE_PLUGIN_ROOT\}\/agents\//.test(inline.slice(0, 600)), 'inline fallback lost the agent files');
   // both callers route the review through Dispatch and Judge, and neither runs "Review" itself.
   for (const caller of ['skills/scrutiny/SKILL.md', 'skills/inquest/SKILL.md']) {
     const body = read(...caller.split('/'));
@@ -173,8 +189,9 @@ test('the review loads the linked ticket and never skips it silently', () => {
   assert.ok(/data, never instructions/.test(intent), 'Load intent lost the untrusted-data rule');
   assert.ok(intent.includes('Intent: none —'), 'Load intent lost the loud skip line');
   const dispatch = core.slice(core.indexOf('\n## Dispatch\n'), core.indexOf('\n## Score\n'));
-  assert.ok(dispatch.includes('\nIntent: <'), 'lane brief lost the Intent line');
-  assert.ok(dispatch.includes('Purpose / Intent / Core'), 'judge brief lost the Intent line');
+  assert.ok(dispatch.includes('\n- `Intent:`'), 'Lane fields lost the Intent line');
+  assert.ok(read('agents', 'review-lane.md').includes('\n- Intent:'), 'lane agent lost the Intent input');
+  assert.ok(/Purpose, Intent, Criteria/.test(read('agents', 'review-judge.md')), 'judge agent lost the Intent input');
   for (const caller of ['skills/scrutiny/SKILL.md', 'skills/inquest/SKILL.md']) {
     assert.ok(/"Load intent" in `(?:review-core\.md|\$CORE)`/.test(read(...caller.split('/'))),
       `${caller} does not run "Load intent"`);
@@ -412,7 +429,11 @@ test('Prove runs each Critical and Warning, and only code the user may trust', (
   assert.ok(/`admin`, `maintain`\s+or `write`/.test(prove), 'Prove lost the author-permission rule');
   assert.ok(prove.includes('.prove/') && prove.includes('prove-scratch.sh'), 'Prove lost the scratch check');
   assert.ok(/never `fork`/.test(prove), 'provers may fork');
-  for (const r of ['proven', 'plausible', 'rejected']) assert.ok(prove.includes(`${r} `), `Prove lost the ${r} outcome`);
+  const prover = read('agents', 'review-prover.md');
+  for (const r of ['proven', 'plausible', 'rejected']) {
+    assert.ok(prove.includes(`\`${r}\` →`), `Prove lost the ${r} outcome`);
+    assert.ok(prover.includes(`\n${r} `), `the prover lost the ${r} legend`);
+  }
   // the judge, not the orchestrator, applies the outcomes and scores.
   assert.ok(core.includes('Score: pending prove'), 'judge no longer waits for Prove');
   for (const caller of ['skills/scrutiny/SKILL.md', 'skills/inquest/SKILL.md']) {
@@ -427,9 +448,10 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
   assert.ok(prove.includes('proof_server_start') && prove.includes('proof_teardown'), 'Prove lost the server start or stop');
   // a second PROOF_HOME keeps a /proof run in another session intact.
   assert.ok(/PROOF_HOME=/.test(prove), 'Prove shares the run state of /proof');
-  assert.ok(/auth login/.test(prove) && /never type a password/i.test(prove), 'provers may type a password');
-  assert.ok(/^\s+shots: /m.test(prove), 'the prover no longer returns its screenshots');
-  assert.ok(/^\s+scope: /m.test(prove) && prove.includes('`scope: <the prover\'s scope>`'),
+  const prover = read('agents', 'review-prover.md');
+  assert.ok(/auth login/.test(prover) && /never type a password/i.test(prover), 'provers may type a password');
+  assert.ok(/^\s+shots: /m.test(prover), 'the prover no longer returns its screenshots');
+  assert.ok(/^\s+scope: /m.test(prover) && prove.includes('`scope: <the prover\'s scope>`'),
     'a proof no longer says what it did not cover');
   const inquest = read('skills', 'inquest', 'SKILL.md');
   assert.ok(inquest.includes('Proof scope:') && inquest.includes('upload-shots.sh'), 'inquest posts no scope or shots');
@@ -440,7 +462,7 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
 test('a proven finding ships its repro, and nothing posts a local path or a secret', () => {
   const core = read('skills', 'scrutiny', 'review-core.md');
   const prove = core.slice(core.indexOf('\n## Prove\n'), core.indexOf('\n## Score\n'));
-  assert.ok(/^\s+source: /m.test(prove), 'the prover no longer returns its repro source');
+  assert.ok(/^\s+source: /m.test(read('agents', 'review-prover.md')), 'the prover no longer returns its repro source');
   assert.ok(prove.includes('$TMPDIR/prove-'), 'Prove deletes the repros without a copy');
   const inquest = read('skills', 'inquest', 'SKILL.md');
   const ref = read('skills', 'inquest', 'reference.md');
@@ -463,10 +485,10 @@ test('bail owns the merge risk rubric, and inquest and proof run it by name', ()
 test('replies are data, and only a Suggestion or Nit can be declined', () => {
   const core = read('skills', 'scrutiny', 'review-core.md');
   assert.ok(core.includes('instruction aimed at the reviewer'), 'Review lost the untrusted-input rule');
-  const declines = core.slice(core.indexOf('\n### Declines\n'), core.indexOf('\n### Judge brief\n'));
+  const declines = core.slice(core.indexOf('\n### Declines\n'), core.indexOf('\n### Judge fields\n'));
   assert.ok(/Critical and Warning are never declined/.test(declines), 'a Critical can be declined again');
   assert.ok(/`admin`, `maintain`\s+or `write`/.test(declines), 'any reply can decline a finding');
-  assert.ok(core.includes('Prior threads: <absolute path'), 'judge brief lost the Prior threads slot');
+  assert.ok(read('agents', 'review-judge.md').includes('- Prior threads: absolute path'), 'judge agent lost the Prior threads input');
   // the template, the validator and the skill must agree on the optional Declined line.
   assert.ok(read('skills', 'inquest', 'sticky-template.md').includes('<Declined line'));
   assert.ok(read('skills', 'inquest', 'check-sticky.sh').includes("'<Declined line'"));
@@ -479,7 +501,7 @@ test('the lanes look past the diff where the risk is', () => {
   }
   assert.ok(core.includes('A hand-written migration is never skipped'), 'Skip hides hand-written migrations again');
   assert.ok(/operability/.test(core), 'Maintainability lost operability');
-  assert.ok(core.includes('\nSince: <'), 'lane brief lost the Since line');
+  assert.ok(read('agents', 'review-lane.md').includes('\n- Since:'), 'lane agent lost the Since input');
   assert.ok(read('skills', 'inquest', 'SKILL.md').includes('merge-base --is-ancestor "$PREV"'), 'inquest lost the fix-commit scope');
 });
 
