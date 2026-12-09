@@ -8,6 +8,15 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+// flat `key: value` frontmatter only; agent files use nothing else.
+const frontmatter = (text) => {
+  const [, head, ...rest] = text.split(/^---$/m);
+  const fm = Object.fromEntries(head.trim().split('\n').map(l => {
+    const i = l.indexOf(':');
+    return [l.slice(0, i).trim(), l.slice(i + 1).trim()];
+  }));
+  return { fm, body: rest.join('---') };
+};
 
 test('razor description keeps the tldr trigger phrases', () => {
   const skill = read('skills', 'razor', 'SKILL.md');
@@ -100,6 +109,40 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
         `${caller} does not run "${section}"`);
     }
     assert.ok(/regrades nothing/.test(body), `${caller} lost the orchestrator rule`);
+  }
+});
+
+test('the review roles live in plugin agents with tool limits', () => {
+  // a lane or judge with Edit or Write can change the code it grades; Skill lets it load any skill.
+  const roles = {
+    'review-lane': { opener: 'You are one lane of an adversarial code review', tools: 'Read, Grep, Glob, Bash',
+      inputs: ['Repo', 'Scope', 'Since', 'Purpose', 'Intent', 'Criteria', 'Lane'] },
+    'review-judge': { opener: 'You are the judge of an adversarial code review', tools: 'Read, Grep, Glob, Bash',
+      inputs: ['Prior threads', 'Lane reports', 'External pass', 'Intent', 'First report', 'Prover results'] },
+    'review-prover': { opener: 'You are a prover in an adversarial code review', tools: 'Read, Grep, Glob, Bash, Write',
+      inputs: ['Scratch', 'App', 'Login', 'Session', 'Finding'] },
+  };
+  for (const [name, r] of Object.entries(roles)) {
+    const { fm, body } = frontmatter(read('agents', `${name}.md`));
+    assert.strictEqual(fm.name, name);
+    assert.strictEqual(fm.tools, r.tools, `${name} tools changed`);
+    // a generic description lets the main session pick the agent for unrelated work.
+    assert.match(fm.description, /occam review/i, `${name} description lost its scope`);
+    for (const k of ['model', 'skills', 'memory', 'effort', 'maxTurns']) {
+      assert.ok(!(k in fm), `${name} sets ${k}`);
+    }
+    assert.ok(body.includes(r.opener), `${name} lost its opener`);
+    if (name !== 'review-prover') {
+      assert.ok(body.includes('${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md'), `${name} cannot find Core`);
+    }
+    for (const i of r.inputs) assert.ok(body.includes(i), `${name} lost input ${i}`);
+  }
+  // a fresh judge on rescore must not dedup or regrade its own report.
+  assert.match(frontmatter(read('agents', 'review-judge.md')).body, /skip dedup, verify and grade/);
+  assert.ok(read('agents', 'review-lane.md').includes('Checked: <pass or scan name>'), 'lane lost its Checked line');
+  assert.ok(read('agents', 'review-judge.md').includes('Score: pending prove'), 'judge lost the prove hand-off');
+  for (const l of ['result: proven | plausible | rejected', 'scope:', 'Never type a password']) {
+    assert.ok(read('agents', 'review-prover.md').includes(l), `prover lost "${l}"`);
   }
 });
 
