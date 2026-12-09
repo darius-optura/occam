@@ -25,6 +25,7 @@ and `codex-manual-prompt.md` sit beside this one; the review core ships with
 ```bash
 SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/inquest"
 CORE="${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md"
+AGENTS_DIR="${CLAUDE_PLUGIN_ROOT}/agents"   # text-read roles get this path, never one from the worktree
 BAIL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/bail"
 ```
 
@@ -554,7 +555,8 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   author's reason. Omit the line when nothing was declined.
 - One sentence for the cleared passes ("Four lanes, Codex and the judge
   ran in fresh sessions; prior threads verified, not re-raised."). The
-  in-session fallback from `$CORE` "Dispatch" is named here when it fired,
+  fallback line from `$CORE` "Dispatch" (in-session, or
+  occam agents not listed) is named here when it fired,
   and so is every lane not covered. Security or hygiene get a sentence ONLY when
   something failed or deserves note — no pass/fail tables, no empty sections,
   no boilerplate.

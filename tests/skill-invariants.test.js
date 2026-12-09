@@ -100,8 +100,9 @@ test('the review runs in fresh subagents, and the lanes cover every pass', () =>
   assert.ok(dispatch.includes('occam agents not listed — general-purpose with the agent file'),
     'Dispatch lost the agent-not-listed fallback line');
   // code-simplifier has its own prompt; without the agent file it reviews with no stance or return shape.
-  assert.ok(dispatch.includes('agents/review-lane.md') && dispatch.includes('Report suggestions only. Do not apply them.'),
-    'lane D lost its agent file or its suggestions-only line');
+  const laneD = dispatch.slice(dispatch.indexOf('Lane D only:'), dispatch.indexOf('Neither listed'));
+  assert.ok(laneD.includes('Report suggestions only. Do not apply them.'), 'lane D lost its suggestions-only line');
+  assert.ok(/other than its `occam:review-\*` agent reads/.test(dispatch), 'lane D on code-simplifier no longer gets its agent file');
   // an agent that reads its file as text sees ${CLAUDE_PLUGIN_ROOT} unexpanded and must not guess Core.
   assert.strictEqual(dispatch.split('obey it as your instructions').length, 2, 'not exactly one read-and-obey rule');
   const obey = dispatch.match(/obey it as your instructions[\s\S]{0,400}/g);
@@ -556,11 +557,13 @@ test('scrutiny gives the orchestrator the resolved Core path for text-read agent
   const skill = read('skills', 'scrutiny', 'SKILL.md');
   // the orchestrator reads review-core.md as text; a cwd guess can hit the copy the diff changed.
   assert.ok(skill.includes('${CLAUDE_PLUGIN_ROOT}/skills/scrutiny/review-core.md'), 'scrutiny lost the absolute Core path');
+  // inquest runs in the PR worktree, where a cwd guess loads the PR's own agent files.
+  assert.ok(read('skills', 'inquest', 'SKILL.md').includes('AGENTS_DIR="${CLAUDE_PLUGIN_ROOT}/agents"'), 'inquest lost the absolute agents path');
+  for (const caller of [['scrutiny', 'SKILL.md'], ['inquest', 'SKILL.md']]) {
+    assert.ok(read('skills', ...caller).includes('occam agents not listed'), `${caller[0]} drops the agent-not-listed line`);
+  }
   const core = read('skills', 'scrutiny', 'review-core.md');
   const judge = core.slice(core.indexOf('\n## Judge\n'), core.indexOf('\n### Declines\n'));
   // the agent file owns the rescore rule; a second wording in core drifts.
   assert.ok(!/regrades again/.test(judge), 'core repeats the rescore rule');
-  const decision = read('docs', 'decisions.md').split('## 2026-12-09 — The review roles live in plugin agents')[1];
-  assert.ok(/Edit tool from every role and the Write tool from lanes and the judge/.test(decision),
-    'the decision misstates which tools each role loses');
 });

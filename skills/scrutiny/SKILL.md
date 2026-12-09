@@ -104,8 +104,8 @@ summary uses, so it is interchangeable with the GitHub version:
    one-line assessment.
 2. **Scope** — one line stating exactly what was diffed (e.g.
    `Scope: git diff origin/main...HEAD (24 files, +812/-130)`), then
-   `Reviewers: 4 lanes + judge + <n> provers, fresh subagents` — or the in-session line
-   from "Dispatch" when the Agent tool was missing. Append
+   `Reviewers: 4 lanes + judge + <n> provers, fresh subagents` — or the fallback line
+   from "Dispatch" when it fired (in-session, or occam agents not listed). Append
    `· not covered: lane <X> — <reason>` for each lane the judge marked so.
    Then the judge's `Lanes:` line, raised and kept per lane. Then the
    `Intent:` line
