@@ -1,13 +1,12 @@
 # occam
 
-Occam's razor for Claude Code: fewest words, fewest lines, fewest assumptions.
+Occam's razor for Claude Code and Codex: fewest words, fewest lines, fewest assumptions.
 
 Three parts of one idea. `razor` makes Claude write the fewest words and the
 fewest lines that still work. `scrutiny` and `inquest` ask whether your diff
 is the simplest correct one, and score merge confidence out of 10. `proof`
 records the feature working in a real browser, so the PR carries evidence,
-not a description. `lens` shows a chart, a UI or a flow as a picture in the
-chat, where a table or a paragraph would be slower to read.
+not a description. `lens` shows a chart, a UI or a flow in a live Rex pane beside the chat.
 
 ## Install
 
@@ -15,6 +14,17 @@ chat, where a table or a paragraph would be slower to read.
 claude plugin marketplace add darius-optura/occam
 claude plugin install occam@occam
 ```
+
+For Codex, run these commands and start a fresh session:
+
+```bash
+codex plugin marketplace add darius-optura/occam
+codex plugin add occam@occam
+```
+
+In Rex, try `$occam:lens --setup`. Use explicit skill names in
+Codex. Razor's automatic mode and Inquest's GitHub posting still assume
+Claude Code.
 
 ## Skills
 
@@ -26,7 +36,7 @@ claude plugin install occam@occam
 | `bail` | Rates the risk of a merge as low, medium or high, and lists the gaps that raise it. `inquest` and `proof` include its line. |
 | `bench` | Provisions and archives an isolated worktree for a PR. |
 | `proof` | Records a proof-of-feature mp4 by driving a real Chrome through a PR or branch with agent-browser. |
-| `lens` | Draws a chart, a UI prototype, a layout or a flow as a picture inline in the chat, from a json-render spec, HTML or Mermaid. |
+| `lens` | Draws a chart, a UI prototype, a layout or a flow in a Rex side pane from a json-render spec, HTML or Mermaid. |
 | `ledger` | Commits the staged changes with a conventional message, and writes a bullet-only PR description plus one linked comment with the most impactful lines, an optional shape diagram, and the main flows. |
 
 Claude Code namespaces a plugin's skills, so both `/razor` and `/occam:razor`
@@ -198,37 +208,16 @@ disables. Each user's `profile` is an `agent-browser auth save` name; `role`
 is what a story outline calls that actor. `loom` is optional. `--init` writes
 this file for you; it asks each question once and derives the profile names.
 
-## lens draws the picture in the chat
+## Lens opens a live Rex pane
 
-`lens` replaces a table of numbers or a mockup in a browser tab with a
-picture under the tool call. Claude sends a json-render spec (shadcn
-components and Recharts charts), custom HTML, or Mermaid. A local page
-renders it, agent-browser takes the screenshot, and an occam mod draws the
-PNG inline with the kitty graphics protocol. Claude gets the same picture
-back and redraws one that is blank, clipped or wrong. razor sends a result
-through `lens` when a picture reads better, in the main session only.
+Run `/lens --setup` in Claude Code or `$occam:lens --setup` in Codex.
+Both open a test page with a button in a right-hand `terminal-browser`
+split. The chat keeps focus. Each new view gets a tab in that pane.
 
-In Rex with `terminal-browser` installed, `lens` opens each picture in a new tab of a browser split beside
-the chat instead. The page is live there: no height limit, and its scripts
-answer clicks, so Claude can draw whole interactive visualizations.
-
-```bash
-/lens --setup        # checks agent-browser and the terminal setting
-```
-
-Claude Code draws pictures only in terminals it knows (Ghostty, kitty). In
-Rex and other kitty-graphics terminals, add this to `~/.claude/settings.json`
-and restart:
-
-```json
-{ "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
-```
-
-Where no picture can show, the tool says `not shown inline` and Claude
-writes the content as text too. The page loads its libraries from esm.sh and
-jsDelivr at pinned versions, so a picture needs the network. A CSP keeps the
-source data inside the browser. The page follows your light or dark theme
-and, when Claude passes them, the repo's design tokens.
+Lens supports json-render charts and components, Mermaid diagrams and
+interactive HTML. The page scrolls and can use the repo's design tokens.
+The agent checks a full-page screenshot for errors. Outside Rex, the
+agent gives the result as text.
 
 ## ledger writes what leaves the session
 
@@ -285,8 +274,8 @@ a session link.
 
 ## Optional dependencies
 
-`lens` needs `agent-browser`, the same one `proof` uses, and the network
-for its CDN libraries.
+`lens` needs Node.js, Rex and `terminal-browser`. Its page loads pinned
+libraries from esm.sh and jsDelivr.
 
 `proof` needs `agent-browser` and Chrome for Testing, which `/proof --setup`
 installs, and `ffmpeg` on `PATH`, which it does not. `--loom` needs a Loom

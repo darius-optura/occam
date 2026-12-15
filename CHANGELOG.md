@@ -6,6 +6,20 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version lives in two files and they must agree: `.claude-plugin/plugin.json`
 and `.claude-plugin/marketplace.json`.
 
+## [1.41.0] — 2026-12-15
+
+### Added
+- Codex can open Lens views in a right-hand Rex split with `terminal-browser`.
+  Later views open in new tabs in the same pane.
+
+### Changed
+- Lens now uses the same Rex side pane in Claude Code and Codex. Outside
+  Rex, the agent gives a text answer.
+
+### Removed
+- The `mcp__occam__lens` tool and the Claude Code module that drew lens
+  pictures inline in Ghostty and kitty.
+
 ## [1.30.1] — 2026-11-11
 
 ### Fixed

@@ -5,7 +5,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://esm.sh https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src data: blob:; connect-src 'none'">
 <script>
   const C = /*LENS_CONFIG*/null
-  window.__lens = { errors: [], clipped: false }
+  document.title = C.alt
+  window.__lens = { errors: [] }
   const note = a => (a instanceof Error ? a.message : typeof a === 'string' ? a : (() => { try { return JSON.stringify(a) } catch { return String(a) } })())
   for (const level of ['error', 'warn']) {
     const orig = console[level]
@@ -93,9 +94,7 @@
 <div id="lens"><!--LENS_HTML--></div>
 <script type="module">
 const lens = document.getElementById('lens')
-// No width: the page fills the lens pane and scrolls.
-Object.assign(lens.style, C.width ? { width: C.width + 'px', maxHeight: C.maxHeight + 'px', overflow: 'hidden' } : { minHeight: '100vh' },
-  { padding: '16px', boxSizing: 'border-box', background: 'var(--background)' })
+Object.assign(lens.style, { minHeight: '100vh', padding: '16px', boxSizing: 'border-box', background: 'var(--background)' })
 const frame = () => new Promise(r => requestAnimationFrame(r))
 
 async function drawSpec() {
@@ -156,7 +155,6 @@ try {
 } catch (e) {
   __lens.errors.push(note(e))
 } finally {
-  __lens.clipped = lens.scrollHeight > lens.clientHeight + 1
   document.documentElement.dataset.lens = 'ready'
 }
 </script>

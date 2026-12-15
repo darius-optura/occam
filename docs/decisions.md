@@ -201,3 +201,7 @@ Rejected: keep the raw commands — two prompts per round for a post the user al
 ## 2026-12-09 — The review roles live in plugin agents
 Why: the lane, judge and prover briefs sat in `review-core.md` as templates the orchestrator copied verbatim into `general-purpose` subagents. `agents/review-lane.md`, `review-judge.md` and `review-prover.md` now hold each role's prompt once; `review-core.md` lists the fields to send. Their `tools:` lists remove the Edit tool from every role and the Write tool from lanes and the judge, but Bash can still write, so "Do not modify files" stays the guard. Lane D still uses `code-simplifier` first and tells it to read the lane agent file. The agents get no Skill tool: with razor on they still get the digest at SubagentStart.
 Rejected: four lane agents — the same text four times. Keeping the prover as a brief — two dispatch patterns for one engine.
+
+## 2026-12-15 — lens always uses the Rex pane, or text outside Rex
+Why: Codex has no mod API, so one Node launcher (`skills/lens/rex.mjs`) now serves Claude Code and Codex. Outside Rex the agent writes text. This entry supersedes the 2026-11-11 inline-picture entries and the 2026-11-27 pane entry; `hooks/lens-core.mts` is gone. An inherited `REX_BLOCK` can name the pane where a long-lived host process started, not the chat, so a host that does not name its pane asks the user. The skill never runs `rex capture` to find the chat: it prints the full scrollback.
+Rejected: keep the inline mod for Claude Code — two render paths for one skill.

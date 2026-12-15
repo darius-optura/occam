@@ -1,9 +1,8 @@
 # Working on occam
 
-This repo is a Claude Code plugin **and** its own single-plugin marketplace.
-There is no build step and no dependencies. Skills are Markdown, hooks are
-plain Node, one script is POSIX shell. The `lens` mod module is
-TypeScript that Claude Code loads as is.
+Occam is a plugin and a single-plugin marketplace for Claude Code and
+Codex. Skills are Markdown. The hooks and helpers use Node.js and shell
+scripts with no build step.
 
 ## Layout
 
@@ -14,12 +13,11 @@ TypeScript that Claude Code loads as is.
 agents/              review-lane, review-judge, review-prover: the review roles
 skills/              razor, scrutiny, inquest, bail, bench, proof, ledger, lens
   razor/digest.md    what the hooks inject; SKILL.md holds the full rules
-  lens/page.html     the page lens renders; fixtures/ holds one source per kind
+  lens/rex.mjs       open or reuse a terminal-browser pane in Rex
+  lens/core.mjs      validate input, build the page and check the browser result
+  lens/page.html     live page template with examples in fixtures/
 hooks/
-  hooks.json         four command-hook events, and the lens module under "modules"
-  lens.tsx           mod: the mcp__occam__lens tool and the ToolUse picture
-  lens-core.mts      lens logic with no I/O; Node 24 strips its types for the tests
-  lens.test.tsx      `claude plugin test .`
+  hooks.json         four command-hook events for Razor
   razor-config.js    on/off resolution, flag file access
   razor-activate.js  SessionStart, and SubagentStart with `subagent`
   razor-mode-tracker.js  UserPromptSubmit
@@ -38,6 +36,7 @@ tests/check-leaks.test.js
 tests/check-sticky.test.js
 tests/bail-level.test.js
 tests/lens-core.test.js
+tests/lens-rex.test.js
 ```
 
 There is no `commands/` directory. Skills are invoked directly, bare
@@ -83,11 +82,9 @@ node --test tests/*.test.js
 Use the glob. `node --test tests/` fails on this Node — it resolves the
 directory as a module.
 
-The lens mod has its own runner: `claude plugin test .` runs
-`hooks/lens.test.tsx`, and `claude plugin validate .` reads the module the
-way the engine will. To see a real picture, run `node` with
-`hooks/lens-core.mts` against a fixture in `skills/lens/fixtures/`, or start
-`claude --plugin-dir .` with `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1`.
+Validate the plugin with `claude plugin validate .`. In Rex, run
+`/lens --setup` or `$occam:lens --setup` and check that another view
+opens a tab in the same side pane. The Node tests stub both CLIs.
 
 Two test layers. `tests/razor-config.test.js` unit-tests the only file with
 branching logic. `tests/skill-invariants.test.js` asserts the invariants
@@ -260,11 +257,6 @@ against and what it did not cover; the thread posts it. Shots post as
 them via the PR page in the `~/.config/proof/github` profile and posts
 nothing. `check-leaks.sh` cannot read an image, so the orchestrator looks at
 each PNG first. Any upload failure → `SHOTS_SKIPPED`, and the post goes on.
-
-**lens draws only a finished call.** The ToolUse hook also runs while the
-input streams; an `Image` from a partial input makes the engine refuse the
-tree. The hook draws only when `isRunning` is false and `output` holds an
-image block. `hooks/lens.test.tsx` covers it.
 
 **lens stays out of subagents.** The razor rule says main session only,
 because the digest also reaches SubagentStart and nobody sees a subagent's

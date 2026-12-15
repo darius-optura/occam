@@ -408,16 +408,17 @@ test('the three version fields agree', () => {
   assert.strictEqual(market.plugins[0].version, plugin.version);
 });
 
-test('hooks.json carries the command hooks and the lens module', () => {
+test('hooks.json registers only command hooks', () => {
   const j = JSON.parse(read('hooks', 'hooks.json'));
   assert.deepStrictEqual(Object.keys(j.hooks), ['SessionStart', 'SubagentStart', 'PreToolUse', 'UserPromptSubmit']);
-  assert.deepStrictEqual(j.modules, ['./lens.tsx']);
+  assert.deepStrictEqual(Object.keys(j), ['hooks']);
 });
 
-test('lens skill names its tool, kinds and setup', () => {
+test('lens uses the Rex launcher for every format', () => {
   const skill = read('skills', 'lens', 'SKILL.md');
   assert.ok(/^---\nname: lens\n/.test(skill), 'frontmatter name');
-  for (const s of ['mcp__occam__lens', '"spec"', '"html"', '"mermaid"', '--setup', 'CLAUDE_CODE_FORCE_TERMINAL_IMAGES', 'not shown inline', 'clipped: true']) {
+  assert.doesNotMatch(skill, /mcp__occam__lens|CLAUDE_CODE_FORCE_TERMINAL_IMAGES|shown inline/);
+  for (const s of ['rex.mjs', 'terminal-browser', '"spec"', '"html"', '"mermaid"', '--setup']) {
     assert.ok(skill.includes(s), `lens skill lost ${s}`);
   }
 });
