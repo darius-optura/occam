@@ -1,6 +1,6 @@
 ---
 name: lens
-description: Show a result as a picture inline in the chat, or live and interactive in a Rex browser pane — a chart, a UI prototype or mockup, a dashboard, a layout, or a flow diagram — drawn from a json-render spec, custom HTML, or Mermaid. Keeps pseudocode, call trees, file trees and diffs as text. Use when asked to "show me", "draw", "chart this", "mock up", "prototype", or when a picture reads better than a table. `/lens --setup` checks the renderer and the terminal setting.
+description: Show a live chart, UI prototype, dashboard, layout or diagram in a Rex side pane with terminal-browser. Use when asked to "show me", "draw", "chart this", "mock up", "prototype", or when a visual explains the result better than a table. Use text for pseudocode, call trees, file trees and diffs.
 argument-hint: "[--setup | what to show]"
 ---
 
@@ -43,35 +43,49 @@ on(save)
      launchAgent
 ```
 
-## Draw a picture
+## Show a view in Rex
 
-Load the tool once with ToolSearch (`select:mcp__occam__lens`), then call it:
+Both Codex and Claude Code use `terminal-browser` through the same Node.js
+launcher. The first view opens to the right of the chat and keeps focus on
+the chat. Later views open in new tabs in the same Lens pane.
 
-```json
-{ "kind": "spec", "source": { "root": "…", "elements": { } }, "alt": "One sentence that says what the picture shows." }
-```
+If Rex or terminal-browser is unavailable, give the result as text and
+name the missing tool. Do not open a different browser or change settings.
+
+1. Find `rex.mjs` beside **this SKILL.md**. Set `SKILL_DIR` to that directory.
+   Use the full Rex session ID and chat block ID for `SESSION` and `BLOCK`.
+   When the host names its pane, use it: Claude Code in Rex gets
+   `REX_BLOCK` at session start, and `rex whoami --json` gives its session.
+   When the host does not name its pane, do not trust an inherited
+   `REX_BLOCK`. Find the session with `rex ls --json`, list panes with
+   `rex block ls -s SESSION --json`, and ask the user which pane is the chat.
+
+   **Warning:** never run `rex capture` to find the chat. It prints the full
+   scrollback of the pane, and the scrollback can hold secrets.
+2. Run the launcher with access to Rex and terminal-browser. Send JSON on
+   stdin. For `--setup`, run this example:
+
+   ```sh
+   node "$SKILL_DIR/rex.mjs" "$SESSION" "$BLOCK" <<'LENS'
+   {"kind":"html","source":"<h2>Lens</h2><button onclick=\"this.textContent='Ready'\">Test interaction</button>","alt":"Test the live Lens panel."}
+   LENS
+   ```
+
+3. Read the returned JSON. Check `errors` and inspect the full-page screenshot
+   at `png`. If the view is blank, cramped or wrong, fix the source and retry.
+   Keep the live tab open. The screenshot is for your check only.
 
 | Field | Value |
 |---|---|
-| `kind` | `"spec"` (default), `"mermaid"`, or `"html"` |
+| `kind` | `"spec"`, `"mermaid"`, or `"html"` |
 | `source` | the spec object, the Mermaid source, or the HTML body |
-| `alt` | one sentence; shows where the picture cannot |
-| `tokens` | optional: the repo's design tokens as CSS, no `<` |
+| `alt` | one sentence up to 200 characters for the tab title |
+| `tokens` | optional CSS design tokens, no `<` |
 
-Inline, the page is as wide as the chat and at most about 670 CSS px tall.
-Body text is 14 px. Use real labels and real data.
-
-### The lens pane
-
-In Rex with `terminal-browser` installed, lens opens each picture in a new tab
-of a browser split beside the chat. Nothing shows inline. The tab shows the
-live page: it fills the pane width, scrolls, and has no height limit. The user
-can click, hover, drag and type in it.
-
-Use this freedom. Make a whole interactive visualization in `"html"`: a
-slider that drives a chart, a filterable table, a diagram with steps, a
-prototype with state. Put the data in the source: the page loads no network
-data. The picture you get back is a screenshot of the tab, for your check only.
+The page fills the pane width and scrolls. Use responsive layouts, real
+labels and real data. For an interactive view, use `"html"` with a slider,
+a filterable table, a diagram with steps or a prototype with state. Include
+the data in the source.
 
 ### Product look
 
@@ -79,8 +93,7 @@ Before the first prototype in a session, find the repo's tokens: the global
 CSS with the `:root` and `.dark` variable blocks (shadcn names: `--background`,
 `--primary`, `--radius`, `--chart-1` … `--chart-5`), an `@theme` block, and a
 font `@import` from Google Fonts. Pass them as `tokens`. No tokens in the repo:
-omit the field, and the page uses stock shadcn. The page picks light or dark
-from the user's Claude Code theme.
+omit the field, and the page uses stock shadcn. The page uses the macOS light or dark mode at the time it opens.
 
 ### `"spec"` — json-render
 
@@ -135,41 +148,3 @@ A body fragment. Tailwind classes and the shadcn colour names work
 `<script>` runs. Use it only for a view the catalog cannot show: a custom
 diagram, an annotated layout, a dense concept. Images must be `data:` URLs;
 the page loads nothing else.
-
-## Check every picture
-
-The result gives three lines and the picture itself:
-
-```
-shown inline            (or: not shown inline: … Run /lens --setup.)
-clipped: false
-errors: none            (or: errors: and one line per error)
-```
-
-In the lens pane, the first line is `shown in the lens pane` and there is no
-`clipped:` line.
-
-Look at the picture every time. Then:
-
-1. `errors:` lists an error → fix the source and call again.
-2. `clipped: true` → the content is taller than the page. Split it into two
-   pictures, or make it denser.
-3. Blank, unreadable, off-theme, cramped, or not what you meant → fix the
-   source and call again.
-4. `not shown inline` → the user sees only the `alt` line. Also write the
-   content as text: a table, a list, or the fenced view.
-
-## `--setup`
-
-1. Run `command -v agent-browser`. Missing → tell the user to run
-   `/proof --setup`, which installs it.
-2. Read `~/.claude/settings.json`. When `env.CLAUDE_CODE_FORCE_TERMINAL_IMAGES`
-   is not `"1"`, tell the user that Claude Code draws pictures only in
-   terminals it knows (Ghostty, kitty), and that Rex and others need:
-
-   ```json
-   { "env": { "CLAUDE_CODE_FORCE_TERMINAL_IMAGES": "1" } }
-   ```
-
-   Ask before you edit the file. The setting applies after a restart.
-3. Draw one small chart with the tool to prove the path.
