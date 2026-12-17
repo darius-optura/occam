@@ -12,8 +12,6 @@ P=${URL#https://github.com/}; REPO=${P%%/pull/*}; N=${P##*/pull/}; N=${N%%[!0-9]
 
 gh extension list 2>/dev/null | grep -q gh-pr-artifact \
   || skip "gh-pr-artifact not installed: run /proof --setup"
-leak=$(bash "$(dirname "$0")/../inquest/check-leaks.sh" "$BODY" 2>&1) \
-  || skip "leak: $(printf '%s\n' "$leak" | grep -m1 '^LEAK')"
 if [ -n "$SHA" ]; then
   gh api "repos/$REPO/commits/$SHA" >/dev/null 2>&1 \
     || skip "$(printf %.8s "$SHA") not on GitHub: push first"
@@ -31,6 +29,9 @@ for f in "$@"; do
   printf '\n![%s](./%s)\n' "$b" "$b" >> "$D/body.md"
   ATTACH="$ATTACH --attach $b"
 done
+# Check the copy that publishes, attachment names included, not the caller's file.
+leak=$(bash "$(dirname "$0")/../inquest/check-leaks.sh" "$D/body.md" 2>&1) \
+  || skip "leak: $(printf '%s\n' "$leak" | grep -m1 '^LEAK')"
 
 # The extension can read a stale keyring token and get 404; pass the current one.
 out=$(cd "$D" && GH_TOKEN=$(gh auth token) gh pr-artifact publish "$URL" "body.md#$NAME" --commit "$SHA" $ATTACH 2>&1) \

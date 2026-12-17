@@ -79,3 +79,11 @@ test('a symlink or a missing file never uploads', () => {
   assert.match(r.out, /^ARTIFACT_SKIPPED .*l\.png not a regular file/m);
   assert.doesNotMatch(r.log, /pr-artifact publish/);
 });
+
+test('the leak gate checks the published copy, attachment names included', () => {
+  const dir = setup(); const { body } = files(dir);
+  const tok = path.join(dir, `ghp_${'a'.repeat(30)}.png`); fs.writeFileSync(tok, 'x');
+  const r = run(dir, [PR, 'POF', body, '', tok]);
+  assert.match(r.out, /^ARTIFACT_SKIPPED leak/m);
+  assert.doesNotMatch(r.log, /pr-artifact publish/);
+});
