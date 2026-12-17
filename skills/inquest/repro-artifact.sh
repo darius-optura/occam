@@ -1,7 +1,8 @@
 #!/bin/sh
 # repro-artifact.sh <pr-url> <head-sha> <repro.md> [png...]  — publish the round's
-# `Inquest repro` pull request artifact, each screenshot attached. Prints `SHOT <png> <url>`
-# per image, or `SHOTS_SKIPPED <why>`, and exits 0: a failed publish never stops the post.
+# `Inquest repro` pull request artifact, each screenshot attached. Prints `SHOT_REJECTED`
+# per bad file, `ARTIFACT <url>`, then `SHOT <png> <url>` or `SHOTS_SKIPPED <why>` per image;
+# or one `SHOTS_SKIPPED <why>` for the round. Exits 0: a failed publish never stops the post.
 PR_URL=$1; SHA=$2; REPRO=$3; shift 3
 
 # Prover output names the files, and a prover reads the PR, so a path is untrusted:

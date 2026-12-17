@@ -1,6 +1,6 @@
 ---
 name: proof
-description: Record a proof-of-feature video with agent-browser, live in a floating terminal-browser pane when in Rex. `/proof --setup` installs the tooling once per machine; `/proof --init` writes the repo's .claude/proof.json and prints the auth-profile commands; `/proof [pr|branch] [--loom] [story]` starts the dev server, logs in via auth profiles, walks the change in a recorded Chrome and writes an mp4; `--loom` also uploads it to Loom and prints the share link. Use when asked to "record a proof", "make the PoF video", or "/proof".
+description: Record a proof-of-feature video with agent-browser, live in a floating terminal-browser pane when in Rex. `/proof --setup` installs the tooling once per machine; `/proof --init` writes the repo's .claude/proof.json and prints the auth-profile commands; `/proof [pr|branch] [--loom] [story]` starts the dev server, logs in via auth profiles, walks the change in a recorded Chrome, writes an mp4, and publishes it as the PR's `POF` pull request artifact (or leaves it for `/ledger pr` when no PR exists); `--loom` also uploads it to Loom and prints the share link. Use when asked to "record a proof", "make the PoF video", or "/proof".
 argument-hint: "[--setup | --init | [pr-number | branch] [--loom] [story outline]]"
 allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 ---
@@ -45,8 +45,8 @@ argument; strip it before the rest is parsed.
   video. The pointer dot from `cursor.js` is the only marker.
 - Create only the data the feature itself creates. No fixtures, no cleanup writes.
 - Never `git add` the video or `.claude/proof.json`. `--init` writes; the developer commits.
-- The mp4 publishes with the POF artifact. The plan gate is the check of what it shows;
-  never record a screen with data that may not leave the machine.
+- The mp4 publishes with the POF artifact only after you Read its sampled frames ("POF
+  artifact"). A frame with data that may not leave the machine stops the publish.
 - Loom is best-effort. An upload failure never fails the recording; it becomes a
   `loom: skipped — <reason>` line. Never navigate the Loom window while the developer
   logs in: the callback is several hops and any `open` kills it.
@@ -195,8 +195,7 @@ fi
 SLUG=$(proof_slug "$NAME"); DATE=$(date +%Y-%m-%d)
 proof_set KIND "$KIND"; proof_set NAME "$NAME"; proof_set SLUG "$SLUG"; proof_set DATE "$DATE"
 proof_set STORY "$STORY"; proof_set MP4_OUT "$OUT/$SLUG-$DATE.mp4"
-proof_set REC_SHA "$(git rev-parse HEAD)"
-proof_set REC_DIRTY "$([ -n "$(git status --porcelain --untracked-files=no)" ] && echo 1 || echo 0)"
+proof_rec_state
 wc -l < "$OUT/changed-files.txt"; head -3 "$OUT/change-context.md"
 ```
 
@@ -355,7 +354,17 @@ the dev server. `LOOM_FAILED <why>` → the mp4 is intact; report the reason und
 ### POF artifact
 
 Publish the recording as the PR's `POF` pull request artifact, at the SHA it recorded.
-A second run publishes a new version under the same name.
+A second run publishes a new version under the same name. The video leaves the machine, so
+look at it first:
+
+```bash
+. "$HOME/.claude/proof/out/run-current.env"; . "$SKILL_DIR/proof.sh"
+proof_frames "$MP4"
+```
+
+Read each PNG it prints. A frame that shows a token, a local path, or personal data that is
+not a `.claude/proof.json` user → do not publish; report `pof: skipped — frame <n> shows
+<what>`. Else:
 
 ```bash
 . "$HOME/.claude/proof/out/run-current.env"; . "$SKILL_DIR/proof.sh"

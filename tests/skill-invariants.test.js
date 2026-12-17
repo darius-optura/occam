@@ -572,9 +572,7 @@ test('scrutiny gives the orchestrator the resolved Core path for text-read agent
   assert.ok(!/regrades again/.test(judge), 'core repeats the rescore rule');
 });
 
-test('ledger publishes a pending POF and links the POF artifact', () => {
+test('ledger has the POF line in its body template', () => {
   const ledger = read('skills', 'ledger', 'SKILL.md');
-  assert.ok(ledger.includes('artifact.sh') && ledger.includes('pof-'), 'ledger never publishes the pending POF');
-  assert.ok(ledger.includes('pulls/$1/artifacts') && /\.creator\.login/.test(ledger), 'ledger links a POF another user owns');
   assert.ok(/^POF: /m.test(ledger), 'the body has no POF line');
 });

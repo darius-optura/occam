@@ -559,7 +559,7 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
 
   Each `SHOT <png> <url>` → the `<img>` line on that finding's thread.
   `SHOTS_SKIPPED <why>` → print it and the PNG paths, drop the `<img>`
-  lines, and post. The publish needs the `github/gh-pr-artifact` extension
+  line of each finding with no `SHOT` line, and post. The publish needs the `github/gh-pr-artifact` extension
   (`/occam:proof --setup`) and the Pull Request Artifacts feature preview.
 - Declined findings: one `Declined:` line, each `file:line` with the
   author's reason. Omit the line when nothing was declined.

@@ -346,27 +346,32 @@ Print the title, `body.md`, and `details.md` in one code block. Then ask with
 
 `pof_link` runs in both paths, after the PR number is known and before the
 description is sent. It publishes the POF that `/proof` left pending for this
-branch, then puts a `POF:` line above `Details:` that links the PR's `POF`
-pull request artifact you own. A template with a POF section gets the link
-as that section's first bullet instead. A failed publish prints its
-`ARTIFACT_SKIPPED` line, keeps the pending POF for the next run, and the send
-goes on.
+repo and branch, then links the PR's `POF` pull request artifact you own: as
+the first bullet of a template's POF section, else as a `POF:` line above
+`Details:`, else at the end. A failed publish prints its `POF_SKIPPED` line
+and keeps the pending POF for the next run. A failed lookup prints
+`POF_LINK_SKIPPED` and leaves `body.md` as it is. The send goes on either way.
+When a pending POF exists for the branch, the step 5 preview says that
+Create or Edit also publishes its video.
 
 ```bash
 pof_link() {  # pof_link <N> <branch>
-  ART="${CLAUDE_PLUGIN_ROOT}/skills/proof/artifact.sh"
-  P="$HOME/.claude/proof/out/pof-$(. "${CLAUDE_PLUGIN_ROOT}/skills/proof/proof.sh"; proof_slug "$2")"
-  if [ -f "$P/body.md" ]; then
-    sh "$ART" "https://github.com/$REPO/pull/$1" POF "$P/body.md" "$(cat "$P/commit")" "$(cat "$P/mp4")" \
-      | tee "$TMP/pof.out"
-    grep -q '^ARTIFACT ' "$TMP/pof.out" && rm -rf "$P"
+  SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
+  P=$(proof_pof_dir "$REPO" "$2")
+  [ -f "$P/body.md" ] && proof_pof_publish "$P" "https://github.com/$REPO/pull/$1"
+  ME=$(gh api user -q .login 2>/dev/null) && K=$(gh api "repos/$REPO/pulls/$1/artifacts" \
+    -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].number // empty" 2>/dev/null) \
+    || { echo "POF_LINK_SKIPPED artifacts lookup failed; body.md unchanged"; return 0; }
+  perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$TMP/body.md"
+  [ -n "$K" ] || return 0
+  U="https://github.com/$REPO/pull/$1/artifacts/$K"
+  if grep -qiE '^#+ *POF *$' "$TMP/body.md"; then
+    U=$U perl -0pi -e 's/^(#+ *POF *\n\n?)/$1- POF artifact: $ENV{U}\n/mi' "$TMP/body.md"
+  elif grep -q '^Details: ' "$TMP/body.md"; then
+    U=$U perl -pi -e 's{^Details: }{POF: $ENV{U}\n\nDetails: }' "$TMP/body.md"
+  else
+    printf '\nPOF: %s\n' "$U" >> "$TMP/body.md"
   fi
-  ME=$(gh api user -q .login)
-  K=$(gh api "repos/$REPO/pulls/$1/artifacts" \
-    -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].number // empty" 2>/dev/null)
-  perl -0pi -e 's/^POF: .*\n\n//m' "$TMP/body.md"
-  [ -z "$K" ] || perl -pi -e 's{^Details: }{POF: https://github.com/'"$REPO"'/pull/'"$1"'/artifacts/'"$K"'\n\nDetails: }' "$TMP/body.md"
-  true
 }
 ```
 

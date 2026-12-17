@@ -265,9 +265,11 @@ first. Any publish failure → `SHOTS_SKIPPED`, and the post goes on.
 checks the extension, runs `check-leaks.sh` on the copy it publishes, checks
 that the commit is on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
 `gh-pr-artifact` extension can read a stale keyring token and get `404`.
-`/proof` publishes the `POF` artifact, or leaves it pending under
-`~/.claude/proof/out/pof-<slug>/` until `/ledger pr` publishes it. Every
-failure prints `ARTIFACT_SKIPPED`, and the caller goes on.
+`/proof` publishes the `POF` artifact after the session reads frames sampled
+from the video, or leaves it pending under
+`~/.claude/proof/out/pof-<repo and branch slug>/` until `/ledger pr`
+publishes it. Every failure prints `ARTIFACT_SKIPPED`, and the caller goes
+on.
 
 **lens stays out of subagents.** The razor rule says main session only,
 because the digest also reaches SubagentStart and nobody sees a subagent's

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { FAKE_GH } = require('./fake-gh');
+const { fakeGh, readLog } = require('./fake-gh');
 
 const script = path.join(__dirname, '..', 'skills', 'inquest', 'repro-artifact.sh');
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
@@ -14,15 +14,12 @@ const SHA = 'ae38ed7fe69c01323c90d211813582c053624376';
 
 function run({ shots = () => [], extra = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repro-'));
-  fs.writeFileSync(path.join(dir, 'gh'), FAKE_GH, { mode: 0o755 });
   const repro = path.join(dir, 'repro.md'); fs.writeFileSync(repro, '## src/a.js:3\n\nproof: ok\n');
   const args = shots(dir);
   const out = execFileSync('sh', [script, PR, SHA, repro, ...args], {
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, TMPDIR: dir, GH_TOKEN: '',
-      GH_LOG: path.join(dir, 'log'), STATE: dir, NO_EXT: '', NO_COMMIT: '', FAIL: '', NO_PR: '', ...extra },
+    env: fakeGh(dir, { TMPDIR: dir, ...extra }),
   }).toString();
-  const log = fs.existsSync(path.join(dir, 'log')) ? fs.readFileSync(path.join(dir, 'log'), 'utf8') : '';
-  return { out, log, dir };
+  return { out, log: readLog(dir), dir };
 }
 
 function twoShots(dir) {
@@ -74,5 +71,12 @@ test('only a real PNG under $TMPDIR/prove- uploads', () => {
   assert.match(out, /^SHOT_REJECTED [^\n]*x$/m, 'a path with a newline was not rejected');
   assert.ok(out.includes(`SHOT ${good} https://github.com/user-attachments/assets/a1\n`), out);
   const publish = log.split('\n').find((l) => l.includes('pr-artifact publish'));
-  assert.match(publish, /--attach 1-1\.png$/, 'only the good PNG was attached');
+  assert.match(publish, /--attach 1\.png$/, 'only the good PNG was attached');
+});
+
+test('a shot with no URL is skipped by name, and the others still post', () => {
+  let a, b;
+  const { out } = run({ shots: (dir) => ([a, b] = twoShots(dir)), extra: { SHORT: '1' } });
+  assert.ok(out.includes(`SHOT ${a} https://github.com/user-attachments/assets/a1\n`), out);
+  assert.ok(out.includes(`SHOTS_SKIPPED no URL for ${b}\n`), out);
 });

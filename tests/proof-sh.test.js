@@ -228,27 +228,30 @@ test('proof_server_start reuses a listener only when it serves the same tree', a
 });
 
 // proof_pof publishes the POF through the fake gh, or leaves it for ledger.
-const { FAKE_GH } = require('./fake-gh');
+const { fakeGh, readLog } = require('./fake-gh');
 const POF_SHA = 'ae38ed7fe69c01323c90d211813582c053624376';
 function pof({ kind = 'pr', name = '7', dirty = '0', extra = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-pof-'));
-  fs.writeFileSync(path.join(home, 'gh'), FAKE_GH, { mode: 0o755 });
   const mp4 = path.join(home, 'x.mp4'); fs.writeFileSync(mp4, 'video');
-  const set = { SKILL_DIR: path.join(root, 'skills', 'proof'), KIND: kind, NAME: name, SLUG: 'feat-x',
+  const set = { SKILL_DIR: path.join(root, 'skills', 'proof'), KIND: kind, NAME: name, SLUG: 'ignored',
     STORY: 'As an admin, save the form; expect a toast.', MP4: mp4, REC_SHA: POF_SHA, REC_DIRTY: dirty, DATE: '2026-12-17' };
   const sets = Object.entries(set).map(([k, v]) => `proof_set ${k} '${v}' >/dev/null`).join('; ');
   const out = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; ${sets}; proof_pof`], {
-    encoding: 'utf8', env: { ...process.env, PATH: `${home}:${process.env.PATH}`, GH_TOKEN: '',
-      GH_LOG: path.join(home, 'log'), STATE: home, NO_EXT: '', NO_COMMIT: '', FAIL: '', NO_PR: '', ...extra } });
-  const log = fs.existsSync(path.join(home, 'log')) ? fs.readFileSync(path.join(home, 'log'), 'utf8') : '';
-  return { out, log, pending: path.join(home, 'out', 'pof-feat-x') };
+    encoding: 'utf8', env: fakeGh(home, extra) });
+  return { out, log: readLog(home), pending: path.join(home, 'out', 'pof-o-r-feat-x') };
 }
 
 test('proof_pof publishes POF at the recorded SHA when a PR exists', () => {
   const { out, log, pending } = pof();
   assert.match(out, /^POF https:\/\/github\.com\/o\/r\/pull\/7\/artifacts\/7$/m, out);
-  assert.match(log, /pr-artifact publish \S+ body\.md#POF --commit ae38ed7f\S* --attach 1-x\.mp4/);
+  assert.match(log, /pr-artifact publish \S+ body\.md#POF --commit ae38ed7f\S* --attach 1\.mp4/);
   assert.ok(!fs.existsSync(pending), 'a published POF left a pending one');
+});
+
+test('proof_pof keeps a POF that failed to publish under the repo and head branch, for ledger', () => {
+  const { out, pending } = pof({ extra: { FAIL: '1' } });
+  assert.match(out, /^POF_SKIPPED .*Not Found \(kept for \/ledger pr\)$/m, out);
+  assert.ok(fs.existsSync(path.join(pending, 'body.md')), 'ledger cannot find the kept POF');
 });
 
 test('proof_pof leaves a pending POF when no PR exists', () => {
@@ -266,4 +269,29 @@ test('proof_pof skips a dirty recording', () => {
   assert.match(out, /^POF_SKIPPED tree was dirty: commit, push and record again/m);
   assert.doesNotMatch(log, /pr-artifact publish/);
   assert.ok(!fs.existsSync(pending));
+});
+
+test('proof_rec_state counts an untracked source file as dirty, but not docs or the video folder', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-rec-'));
+  const repo = path.join(home, 'repo'); fs.mkdirSync(repo);
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'pipe' });
+  git('init', '-q'); git('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
+  const state = () => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_set VIDEO_OUT_DIR out/video >/dev/null; cd "${repo}"; proof_rec_state >/dev/null; . "$PROOF_HOME/out/run-current.env"; echo "$REC_DIRTY"`],
+    { encoding: 'utf8' }).trim();
+  fs.mkdirSync(path.join(repo, 'docs')); fs.writeFileSync(path.join(repo, 'docs', 'spec.md'), 'x');
+  fs.mkdirSync(path.join(repo, 'out', 'video'), { recursive: true }); fs.writeFileSync(path.join(repo, 'out', 'video', 'a.mp4'), 'x');
+  assert.strictEqual(state(), '0');
+  fs.writeFileSync(path.join(repo, 'feature.js'), 'x');
+  assert.strictEqual(state(), '1');
+});
+
+test('proof_frames samples PNG frames from the video', { skip: !hasFfmpeg && 'ffmpeg not on PATH' }, () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-frames-'));
+  const mp4 = path.join(home, 'v.mp4');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:r=10', '-t', '7',
+    '-pix_fmt', 'yuv420p', mp4], { stdio: 'ignore' });
+  const out = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_frames "${mp4}"`], { encoding: 'utf8' });
+  const frames = out.trim().split('\n');
+  assert.ok(frames.length >= 2, out);
+  for (const f of frames) assert.strictEqual(fs.readFileSync(f).subarray(1, 4).toString(), 'PNG');
 });
