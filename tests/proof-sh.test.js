@@ -379,14 +379,14 @@ test('proof_pof never publishes a video whose frames were not sampled', () => {
   }
 });
 
-test('proof_pof_publish drops a pending POF that no retry can publish', () => {
+test('proof_pof_publish keeps a POF that failed to publish until a new recording replaces it', () => {
   const h = pofHome();
   h.run(NO_PR);
   fs.appendFileSync(path.join(h.pending, 'body.md'), 'see /Users/someone/notes\n');
   const out = execFileSync('sh', ['-c', `. "${sh}"; SKILL_DIR="${path.join(root, 'skills', 'proof')}"; proof_pof_publish "${h.pending}" https://github.com/o/r/pull/7`],
     { encoding: 'utf8', env: fakeGh(path.dirname(h.mp4)) });
-  assert.match(out, /^POF_SKIPPED leak: .* \(record again\)$/m, out);
-  assert.ok(!fs.existsSync(h.pending), 'an unpublishable POF stayed pending');
+  assert.match(out, /^POF_SKIPPED leak: .* \(kept for \/ledger pr\)$/m, out);
+  assert.ok(fs.existsSync(path.join(h.pending, 'body.md')), 'a failed publish dropped the pending POF');
 });
 
 test('proof_pof_dir gives distinct dirs to branches with the same slug', () => {

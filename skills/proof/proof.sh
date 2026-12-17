@@ -287,7 +287,7 @@ proof_dirty() { # proof_dirty  — 0 when the tree differs from HEAD outside unt
 proof_rec_state() { # proof_rec_state  — record HEAD and whether the tree differs from it
   proof_paths; . "$PROOF_RUN"
   proof_set REC_SHA "$(git rev-parse HEAD)" >/dev/null
-  proof_set REC_DIRTY "$(proof_dirty && echo 1 || echo 0)"
+  proof_set REC_DIRTY "$(proof_dirty && echo 1 || echo 0)" >/dev/null
 }
 
 proof_frames() { # proof_frames <mp4>  — PNGs at most 960 px wide into out/frames, paths on stdout
@@ -314,8 +314,6 @@ proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending 
   case $out in
     *"ASSET $1/pof.mp4 https://"*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
     "ARTIFACT "*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT \(.*\)/POF_PARTIAL \1 video link not confirmed/p' ;;
-    "ARTIFACT_SKIPPED leak"*|"ARTIFACT_SKIPPED body not"*|"ARTIFACT_SKIPPED unsupported"*|"ARTIFACT_SKIPPED $1/"*)
-      rm -rf "$1"; echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (record again)" ;;
     *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
   esac
 }

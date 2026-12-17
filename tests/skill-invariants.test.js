@@ -588,7 +588,7 @@ test('ledger links the POF in both send paths, before the description is sent', 
 test('inquest writes repro.md outside the PR worktree, one file per repo and PR', () => {
   const inquest = read('skills', 'inquest', 'SKILL.md');
   // A private dir no other user can make first, keyed so two repos never share a file.
-  const full = '"$HOME/.claude/inquest/<owner>-<repo>-<N>/repro.md"';
+  const full = '"$HOME/.claude/inquest/<owner>/<repo>/<N>/repro.md"';
   assert.ok(!/\$\{?\w+\}?\/repro\.md/.test(inquest), 'repro.md path held in a variable');
   assert.ok(inquest.split(full).length - 1 >= 3, 'gate 8, the publish and the dry run do not name the full path');
   assert.ok(!/[\s`/]repro\.md[\s`]/.test(inquest.split(full).join('')), 'another repro.md path is left');

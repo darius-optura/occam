@@ -372,7 +372,8 @@ pof_link() {  # pof_link <N> <branch>
     --json name,creator,url -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].url // empty" 2>/dev/null) \
     || { echo "POF_LINK_SKIPPED artifacts lookup failed; kept the PR's current link"
          U=$(gh pr view "$PR" --json body -q .body 2>/dev/null \
-           | sed -n -E 's/^(POF: |- POF artifact: )(https:[^ ]+)$/\2/p' | head -1); }
+           | sed -n -E 's/^(POF: |- POF artifact: )(https:[^ ]+)$/\2/p' | head -1)
+         case ${U#"https://github.com/$REPO/pull/$1/artifacts/"} in "$U"|''|*[!0-9]*) U= ;; esac; }
   perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$TMP/body.md"
   [ -n "$U" ] || return 0
   if grep -qiE '^#+ *POF *$' "$TMP/body.md"; then

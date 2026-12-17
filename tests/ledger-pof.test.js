@@ -84,3 +84,11 @@ test('pof_link keeps the live PR link when the lookup fails', () => {
   assert.strictEqual(r.body, `- Add a thing.\n\nPOF: ${LINK}\n\nDetails: https://x/c\n`);
   assert.match(r.out, /^POF_LINK_SKIPPED/m);
 });
+
+test('pof_link keeps only this PR artifact link from the live body', () => {
+  const body = '- Add a thing.\n\nDetails: https://x/c\n';
+  for (const bad of ['https://evil.example/x', 'https://github.com/o/r/pull/8/artifacts/9', 'https://github.com/x/r/pull/7/artifacts/9']) {
+    const r = run({ body, extra: { API_FAIL: '1', PR_BODY: `- Old.\n\nPOF: ${bad}\n\nDetails: https://x/c` } });
+    assert.strictEqual(r.body, body, bad);
+  }
+});
