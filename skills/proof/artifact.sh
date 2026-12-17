@@ -18,19 +18,22 @@ gh extension list 2>/dev/null | grep -q gh-pr-artifact \
 gh api "repos/$REPO/commits/$SHA" >/dev/null 2>&1 \
   || skip "$(printf %.8s "$SHA") not on GitHub: push first"
 
+[ -f "$BODY" ] && [ ! -L "$BODY" ] || skip "body not a regular file"
 # Upload private copies named <k>.<ext>: a file must not change after its check, and
-# its own name never reaches the body or the arguments. <k>.<ext> never splits, so $att goes unquoted.
+# its own name never reaches the body or the arguments. <k>.png and <k>.mp4 never split, so $att goes unquoted.
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 cp "$BODY" "$D/body.md"
 k=0; att=
 for f in "$@"; do
   [ -f "$f" ] && [ ! -L "$f" ] || skip "$f not a regular file"
-  k=$((k+1)); ext=$(printf '%s' "${f##*.}" | tr -cd 'A-Za-z0-9'); b="$k.${ext:-bin}"
+  ext=${f##*.}; case $ext in png|mp4) ;; *) skip "unsupported file $f" ;; esac
+  k=$((k+1)); b="$k.$ext"
   cp "$f" "$D/$b"; att="$att --attach $b"
   printf '\n![%s](./%s)\n' "$b" "$b" >> "$D/body.md"
 done
-leak=$(bash "$(dirname "$0")/../inquest/check-leaks.sh" "$D/body.md" 2>&1) \
-  || skip "leak: $(printf '%s\n' "$leak" | grep -m1 '^LEAK')"
+leak=$(bash "$(dirname "$0")/../inquest/check-leaks.sh" "$D/body.md" 2>&1) || {
+  l=$(printf '%s\n' "$leak" | grep -m1 '^LEAK') && skip "leak: $l"
+  skip "leak check failed: $(printf '%s\n' "$leak" | tail -1)"; }
 
 # The extension can read a stale keyring token and get 404; pass the current one.
 out=$(cd "$D" && GH_TOKEN=$(gh auth token) gh pr-artifact publish "$URL" "body.md#$NAME" --commit "$SHA" $att 2>&1) \

@@ -31,6 +31,7 @@ tests/inquest-watch.test.js
 tests/repro-artifact.test.js
 tests/artifact.test.js
 tests/ledger-pof.test.js
+tests/proof-sh.test.js
 tests/sticky-update.test.js
 tests/prove-scratch.test.js
 tests/bench-sweep.test.js
@@ -262,8 +263,10 @@ the head SHA through `skills/inquest/repro-artifact.sh`, and shots post as
 first. Any publish failure → `SHOTS_SKIPPED`, and the post goes on.
 
 **Every artifact publish goes through `skills/proof/artifact.sh`.** It
-checks the extension, runs `check-leaks.sh` on the copy it publishes, checks
-that the commit is on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
+checks that the gh-pr-artifact extension is installed, takes only `png` and
+`mp4` files and a body that is not a symlink, runs
+`skills/inquest/check-leaks.sh` on the copy it publishes, checks that the
+commit is a full SHA on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
 `gh-pr-artifact` extension can read a stale keyring token and get `404`.
 `/proof` publishes the `POF` artifact after the session reads frames sampled
 from the video, or leaves a copy of the video pending under

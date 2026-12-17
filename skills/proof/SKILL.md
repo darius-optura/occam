@@ -363,8 +363,9 @@ look at it first:
 proof_frames "$MP4"
 ```
 
-Read each PNG it prints. It samples one frame every 3 s, so a screen shown for less can
-fall between two samples. A frame that shows a token, a local path, or personal data that
+Read each PNG it prints. It samples one frame every 3 s, or 40 spread evenly over a take
+longer than 2 minutes, so a screen shown for less than the gap can fall between two samples.
+No frames printed → run `proof_pof 'frames not checked'`. A frame that shows a token, a local path, or personal data that
 is not a `.claude/proof.json` user → run `proof_pof 'frame <n> shows <what>'`. It publishes
 nothing and drops an older pending POF of the branch. Else run it bare:
 
@@ -373,7 +374,8 @@ nothing and drops an older pending POF of the branch. Else run it bare:
 proof_pof
 ```
 
-`POF <url>` → report it. `POF_PENDING <dir>` → no open PR yet, or the PR lacks the recorded
+`POF <url>` → report it. `POF_PARTIAL <url> …` → report `pof: <url> (video link not
+confirmed; open it)`. `POF_PENDING <dir>` → no open PR yet, or the PR lacks the recorded
 commit; push it, and `/ledger pr` publishes a copy of the checked mp4. `POF_SKIPPED <why>` → report
 `pof: skipped — <why>`; the mp4 is intact.
 

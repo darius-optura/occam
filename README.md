@@ -150,7 +150,7 @@ approve the plan before anything runs.
    shows data that may not leave the machine, the video publishes as the
    PR's `POF` pull request artifact, tied to the commit it recorded. A later
    run publishes a new version. With no PR yet, it waits for `/ledger pr`.
-   A tree that differs from that commit publishes nothing.
+   A tree with changes outside untracked `docs/` and the video folder publishes nothing.
 8. **Report.** The mp4 lands in `videoOutDir`. You commit it; the skill never
    does. The report gives the path, duration, chapters done of planned,
    gaps, whether the server was reused or started and stopped, seconds

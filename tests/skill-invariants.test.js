@@ -584,3 +584,9 @@ test('ledger links the POF in both send paths, before the description is sent', 
     assert.ok(link >= 0 && link < b.indexOf('gh pr edit "$N"'), b);
   }
 });
+
+test('inquest writes repro.md outside the PR worktree', () => {
+  const inquest = read('skills', 'inquest', 'SKILL.md');
+  assert.ok(/RT=\$\(mktemp -d\)/.test(inquest), 'no temp dir for repro.md');
+  assert.ok(!/[\s`]repro\.md[\s`]/.test(inquest.replace(/\$RT\/repro\.md/g, '')), 'a bare repro.md path is left');
+});

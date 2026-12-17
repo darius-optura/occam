@@ -434,7 +434,7 @@ failure → STOP, report, fix. No write call until all pass:
    Every shot to upload passed the image check under "Repro artifact and
    shots".
    ```bash
-   bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md repro.md
+   bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md "$RT/repro.md"
    ```
 9. The PR head did not move since the review. Run it again right before the
    write, after the user confirms:
@@ -545,7 +545,8 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
 
   **Repro artifact and shots.** Every posted round publishes one pull
   request artifact named `Inquest repro` at `HEAD_SHA`, and its attachment
-  URLs host the shots. Write `repro.md`: one `## <file:line>` section per
+  URLs host the shots. Write `$RT/repro.md`, outside the PR's worktree
+  (`RT=$(mktemp -d)`, once per round): one `## <file:line>` section per
   proven finding, with its proof scope, source, run command and output; a
   round with none holds the one line `No proven finding at <first 8 of HEAD_SHA>.`
   Read each PNG in `$TMPDIR/prove-<sha>/`. A shot that shows a token, a
@@ -554,7 +555,7 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   `HEAD_OK` (see the Order under "Post"), run:
 
   ```bash
-  sh "$SKILL_DIR/repro-artifact.sh" "<PR url>" "$HEAD_SHA" repro.md <png>...
+  sh "$SKILL_DIR/repro-artifact.sh" "<PR url>" "$HEAD_SHA" "$RT/repro.md" <png>...
   ```
 
   Each `SHOT <png> <url>` → the `<img>` line on that finding's thread.
@@ -646,7 +647,7 @@ labels, no edits.
 
 Every phase, todo, and gate runs — including Codex and the sticky
 cp + validate. Zero writes, no confirmation prompt, no `repro-artifact.sh`
-run. Print `repro.md`, the review JSON
+run. Print `$RT/repro.md`, the review JSON
 payload, the sticky body, and the final event (noting if Rule 0 or the CI gate
 moved it). `--archive` is also skipped — print that it would archive.
 

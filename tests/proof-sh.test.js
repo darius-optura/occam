@@ -343,11 +343,18 @@ test('proof_pof keeps the POF pending when the PR commit lookup fails', () => {
   assert.doesNotMatch(log, /pr-artifact publish/);
 });
 
-test('proof_pof keeps the pending POF when the video link was not attached', () => {
+test('proof_pof reports a published POF whose video link it cannot confirm, and keeps no duplicate', () => {
   const h = pofHome();
   const { out } = h.run({ extra: { SHORT: '1' } });
-  assert.match(out, /^POF_SKIPPED video not attached \(kept for \/ledger pr\)$/m, out);
-  assert.ok(fs.existsSync(path.join(h.pending, 'pof.mp4')), 'the copy to publish again is gone');
+  assert.match(out, /^POF_PARTIAL https:\/\/github\.com\/o\/r\/pull\/7\/artifacts\/7 video link not confirmed$/m, out);
+  assert.ok(!fs.existsSync(h.pending), 'a pending copy makes /ledger pr publish a second version');
+});
+
+test('proof_pof says the lookup failed, not that the commit is off the branch', () => {
+  const h = pofHome();
+  h.git('checkout', '-q', '-b', 'other'); h.git('commit', '-q', '--allow-empty', '-m', 'o');
+  const { out } = h.run({ rec: h.git('rev-parse', 'HEAD'), extra: { API_FAIL: '1' } });
+  assert.match(out, /^POF_SKIPPED commit lookup failed/m, out);
 });
 
 test('proof_pof_dir gives distinct dirs to branches with the same slug', () => {
@@ -381,4 +388,12 @@ test('proof_frames samples PNG frames from the video', { skip: !hasFfmpeg && 'ff
   const frames = out.trim().split('\n');
   assert.ok(frames.length >= 2, out);
   for (const f of frames) assert.strictEqual(fs.readFileSync(f).subarray(1, 4).toString(), 'PNG');
+  assert.strictEqual(fs.readFileSync(frames[0]).readUInt32BE(16), 64, 'a small frame was scaled up');
+  // a long take spreads at most 41 frames over its length, at most 960 px wide.
+  const long = path.join(home, 'long.mp4');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=1440x900:r=1', '-t', '600',
+    '-pix_fmt', 'yuv420p', long], { stdio: 'ignore' });
+  const many = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_frames "${long}"`], { encoding: 'utf8' }).trim().split('\n');
+  assert.ok(many.length >= 38 && many.length <= 41, `${many.length} frames`);
+  assert.strictEqual(fs.readFileSync(many[0]).readUInt32BE(16), 960);
 });

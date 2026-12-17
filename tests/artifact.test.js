@@ -57,6 +57,24 @@ test('a body with a local path never publishes', () => {
   assert.doesNotMatch(r.log, /pr-artifact publish/);
 });
 
+test('a symlinked body, a file that is not png or mp4, or a missing leak checker never publishes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-'));
+  const secret = path.join(dir, 'secret'); fs.writeFileSync(secret, 'PRIVATE\n');
+  const link = path.join(dir, 'repro.md'); fs.symlinkSync(secret, link);
+  const body = path.join(dir, 'in.md'); fs.writeFileSync(body, 'x\n');
+  const txt = path.join(dir, 'notes.txt'); fs.writeFileSync(txt, 'x');
+  const alone = path.join(dir, 'alone', 'proof'); fs.mkdirSync(alone, { recursive: true });
+  fs.copyFileSync(script, path.join(alone, 'artifact.sh'));
+  const cases = [[script, link, [], /^ARTIFACT_SKIPPED body not a regular file/m],
+    [script, body, [txt], /^ARTIFACT_SKIPPED unsupported file /m],
+    [path.join(alone, 'artifact.sh'), body, [], /^ARTIFACT_SKIPPED leak check failed: /m]];
+  for (const [s, b, files, want] of cases) {
+    const out = execFileSync('sh', [s, PR, 'POF', b, SHA, ...files], { env: fakeGh(dir) }).toString();
+    assert.match(out, want, out);
+  }
+  assert.doesNotMatch(readLog(dir), /pr-artifact publish/);
+});
+
 test('a commit that is not a full SHA, or a malformed repo, never publishes', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-'));
   const body = path.join(dir, 'in.md'); fs.writeFileSync(body, 'x\n');

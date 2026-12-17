@@ -281,14 +281,17 @@ proof_rec_state() { # proof_rec_state  — record HEAD and whether the tree diff
   proof_paths; . "$PROOF_RUN"
   proof_set REC_SHA "$(git rev-parse HEAD)" >/dev/null
   # razor: untracked docs/ and the video dir count as clean; a repo that serves docs/ must drop it here.
-  v=${VIDEO_OUT_DIR:-docs/proof}; v=${v#./}; v=${v%/}
+  v=${VIDEO_OUT_DIR#./}; v=${v%/}
   d=$(git status --porcelain --untracked-files=all | grep -vE "^\?\? (docs/|$v/)" | head -1)
   proof_set REC_DIRTY "$([ -n "$d" ] && echo 1 || echo 0)"
 }
 
-proof_frames() { # proof_frames <mp4>  — one PNG every 3 s into out/frames, paths on stdout
+proof_frames() { # proof_frames <mp4>  — PNGs at most 960 px wide into out/frames, paths on stdout
   proof_paths; fd="$PROOF_HOME/out/frames"; rm -rf "$fd"; mkdir -p "$fd"
-  ffmpeg -loglevel error -i "$1" -vf fps=1/3 "$fd/%03d.png" && find "$fd" -name '*.png' | sort
+  d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1") || return 1
+  # One frame every 3 s; a take over 2 minutes gets 40 spread evenly, so the Reads stay bounded.
+  r=$(awk -v d="$d" 'BEGIN { print (d > 120 ? 40 / d : 1 / 3) }')
+  ffmpeg -loglevel error -i "$1" -vf "fps=$r,scale='min(960,iw)':-2" "$fd/%03d.png" && find "$fd" -name '*.png' | sort
 }
 
 proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir ledger also reads
@@ -305,7 +308,7 @@ proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending 
   out=$(sh "$SKILL_DIR/artifact.sh" "$2" POF "$1/body.md" "$(cat "$1/commit")" "$1/pof.mp4")
   case $out in
     *"ASSET $1/pof.mp4 https://"*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
-    "ARTIFACT "*) echo "POF_SKIPPED video not attached (kept for /ledger pr)" ;;
+    "ARTIFACT "*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT \(.*\)/POF_PARTIAL \1 video link not confirmed/p' ;;
     *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
   esac
 }
@@ -330,8 +333,10 @@ proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledg
   [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
   in=1; [ -z "$url" ] || { proof_pr_has "$repo" "${url##*/}" "$REC_SHA"; in=$?; }
   if [ "$in" != 0 ]; then
-    [ "$REC_SHA" = "$(git rev-parse -q --verify "refs/heads/$branch")" ] \
-      || { echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; return 0; }
+    [ "$REC_SHA" = "$(git rev-parse -q --verify "refs/heads/$branch")" ] || {
+      if [ "$in" = 2 ]; then echo "POF_SKIPPED commit lookup failed: run proof_pof again"
+      else echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; fi
+      return 0; }
     url=""
   fi
   mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
