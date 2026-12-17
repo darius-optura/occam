@@ -481,7 +481,13 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
   assert.ok(/^\s+scope: /m.test(prover) && prove.includes('`scope: <the prover\'s scope>`'),
     'a proof no longer says what it did not cover');
   const inquest = read('skills', 'inquest', 'SKILL.md');
-  assert.ok(inquest.includes('Proof scope:') && inquest.includes('upload-shots.sh'), 'inquest posts no scope or shots');
+  assert.ok(inquest.includes('Proof scope:') && inquest.includes('repro-artifact.sh'), 'inquest posts no scope or shots');
+  // the artifact publish is a visible PR write, so it waits for the user's Post.
+  assert.ok(/\*\*Post\*\* → continue to Post below/.test(inquest)
+    && /\n### Post\n\nOrder: gate item 9[\s\S]*?`repro-artifact\.sh`[\s\S]*?then the reviews POST\./.test(inquest)
+    && /After the user picks \*\*Post\*\*[^\n]*\n?[^\n]*run:\n\n\s*```bash\n\s*sh "\$SKILL_DIR\/repro-artifact\.sh"/.test(inquest)
+    && /no `repro-artifact\.sh`\s+run/.test(inquest),
+    'the repro artifact publishes before the user confirms or under --dry-run');
   // images skip check-leaks, so a person-level look at each PNG gates the upload.
   assert.ok(/Read each PNG/.test(inquest), 'shots upload without the image check');
 });
@@ -567,4 +573,23 @@ test('scrutiny gives the orchestrator the resolved Core path for text-read agent
   const judge = core.slice(core.indexOf('\n## Judge\n'), core.indexOf('\n### Declines\n'));
   // the agent file owns the rescore rule; a second wording in core drifts.
   assert.ok(!/regrades again/.test(judge), 'core repeats the rescore rule');
+});
+
+test('ledger links the POF in both send paths, before the description is sent', () => {
+  const ledger = read('skills', 'ledger', 'SKILL.md');
+  const sends = [...ledger.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(m => m[1]).filter(b => /gh pr edit "\$N"/.test(b));
+  assert.strictEqual(sends.length, 2, 'expected the Create and the Edit block');
+  for (const b of sends) {
+    const link = b.indexOf('pof_link "$N"');
+    assert.ok(link >= 0 && link < b.indexOf('gh pr edit "$N"'), b);
+  }
+});
+
+test('inquest writes repro.md outside the PR worktree, one file per repo and PR', () => {
+  const inquest = read('skills', 'inquest', 'SKILL.md');
+  // A private dir no other user can make first, keyed so two repos never share a file.
+  const full = '"$HOME/.claude/inquest/<owner>/<repo>/<N>/repro.md"';
+  assert.ok(!/\$\{?\w+\}?\/repro\.md/.test(inquest), 'repro.md path held in a variable');
+  assert.ok(inquest.split(full).length - 1 >= 3, 'gate 8, the publish and the dry run do not name the full path');
+  assert.ok(!/[\s`/]repro\.md[\s`]/.test(inquest.split(full).join('')), 'another repro.md path is left');
 });

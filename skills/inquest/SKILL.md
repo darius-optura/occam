@@ -431,9 +431,10 @@ failure → STOP, report, fix. No write call until all pass:
 8. `check-leaks.sh` printed `OK` for every text that posts: no local
    path, no token, no key. A hit in a repro → replace the path with one
    relative to the repo, or drop the Repro block and keep `proof:`.
-   Every uploaded shot passed the image check under "Shots".
+   Every shot to upload passed the image check under "Repro artifact and
+   shots".
    ```bash
-   bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md
+   bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md "$HOME/.claude/inquest/<owner>/<repo>/<N>/repro.md"
    ```
 9. The PR head did not move since the review. Run it again right before the
    write, after the user confirms:
@@ -460,7 +461,9 @@ failure → STOP, report, fix. No write call until all pass:
 
 Ask the user before you post. Use AskUserQuestion with: the event, the score,
 the finding count, and the full sticky body visible (preview or preceding
-message). Options: post / edit first / abort.
+message). The preview shows `<SHOT url>` placeholders and says that Post
+also publishes the `Inquest repro` artifact. Options: post / edit first /
+abort.
 
 - **Post** → continue to Post below.
 - **Edit** → apply the requested change, re-run `check-sticky.sh` and any
@@ -474,6 +477,9 @@ message). Options: post / edit first / abort.
 Local mode and `--dry-run` skip this step — they write nothing.
 
 ### Post
+
+Order: gate item 9 (`HEAD_OK`), then `repro-artifact.sh` (see "Repro
+artifact and shots"), then fill the `<img>` lines, then the reviews POST.
 
 Inline threads + verdict are ONE reviews POST — `event`, `body`, `comments[]`
 in a single payload (reference.md §5).
@@ -537,20 +543,29 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   shows the fences as plain text. Plausible and rejected findings post no
   Repro block. Omit the `<img>` line when the finding has no hosted shot.
 
-  **Shots.** The GitHub API has no image upload, so `upload-shots.sh` hosts
-  each shot through the PR page in a dedicated browser profile, and posts
-  nothing. Before it runs, Read each PNG in `$TMPDIR/prove-<sha>/`. A shot
-  that shows a token, a local path, or personal data that is not a
-  `.claude/proof.json` user → do not upload it. Then:
+  **Repro artifact and shots.** Every posted round publishes one pull
+  request artifact named `Inquest repro` at `HEAD_SHA`, and its attachment
+  URLs host the shots. Write `"$HOME/.claude/inquest/<owner>/<repo>/<N>/repro.md"`, outside the PR's worktree;
+  `mkdir -p` its folder first. Every block names this full path: a random
+  temp dir is unknown to later Bash calls, `$HOME` keeps it from other
+  users, and the repo and PR keep two reviews apart. The file holds one
+  `## <file:line>` section per proven finding: its proof scope, its run
+  command, and its source and output, each in a fence longer than any
+  backtick run inside it. A round with none holds the one line
+  `No proven finding at <first 8 of HEAD_SHA>.`
+  Read each PNG in `$TMPDIR/prove-<sha>/`. A shot that shows a token, a
+  local path, or personal data that is not a `.claude/proof.json` user → do
+  not upload it. After the user picks **Post** and gate item 9 prints
+  `HEAD_OK` (see the Order under "Post"), run:
 
   ```bash
-  bash "$SKILL_DIR/upload-shots.sh" "<PR url>" <png>...
+  sh "$SKILL_DIR/repro-artifact.sh" "<PR url>" "$HEAD_SHA" "$HOME/.claude/inquest/<owner>/<repo>/<N>/repro.md" <png>...
   ```
 
   Each `SHOT <png> <url>` → the `<img>` line on that finding's thread.
-  `SHOTS_SKIPPED <why>` → print it and the PNG paths, and post without
-  images. The first run needs a one-time GitHub login in that profile:
-  `agent-browser --profile ~/.config/proof/github --headed open https://github.com/login`.
+  `SHOTS_SKIPPED <why>` → print it and the PNG paths, drop the `<img>`
+  line of each finding with no `SHOT` line, and post. The publish needs the `github/gh-pr-artifact` extension
+  (`/occam:proof --setup`) and the Pull Request Artifacts feature preview.
 - Declined findings: one `Declined:` line, each `file:line` with the
   author's reason. Omit the line when nothing was declined.
 - One sentence for the cleared passes ("Four lanes, Codex and the judge
@@ -635,7 +650,8 @@ labels, no edits.
 ### `--dry-run`
 
 Every phase, todo, and gate runs — including Codex and the sticky
-cp + validate. Zero writes, no confirmation prompt. Print the review JSON
+cp + validate. Zero writes, no confirmation prompt, no `repro-artifact.sh`
+run. Print `"$HOME/.claude/inquest/<owner>/<repo>/<N>/repro.md"`, the review JSON
 payload, the sticky body, and the final event (noting if Rule 0 or the CI gate
 moved it). `--archive` is also skipped — print that it would archive.
 

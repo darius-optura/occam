@@ -28,7 +28,10 @@ tests/razor-config.test.js
 tests/razor-activate.test.js
 tests/razor-skill-gate.test.js
 tests/inquest-watch.test.js
-tests/upload-shots.test.js
+tests/repro-artifact.test.js
+tests/artifact.test.js
+tests/ledger-pof.test.js
+tests/proof-sh.test.js
 tests/sticky-update.test.js
 tests/prove-scratch.test.js
 tests/bench-sweep.test.js
@@ -252,11 +255,27 @@ with the `proof` helpers, under its own `PROOF_HOME`, and provers can prove
 a page in the app with `agent-browser`. `proof_server_start` refuses a
 server from another checkout (`SERVER_OTHER_TREE`). No config → provers
 work as before. Every proof carries a `scope:` line, what the repro ran
-against and what it did not cover; the thread posts it. Shots post as
-`<img>` on the thread through `skills/inquest/upload-shots.sh`, which hosts
-them via the PR page in the `~/.config/proof/github` profile and posts
-nothing. `check-leaks.sh` cannot read an image, so the orchestrator looks at
-each PNG first. Any upload failure → `SHOTS_SKIPPED`, and the post goes on.
+against and what it did not cover; the thread posts it. After the user
+picks Post, each round publishes its `Inquest repro` pull request artifact at
+the head SHA through `skills/inquest/repro-artifact.sh`, and shots post as
+`<img>` on the thread from that artifact's attachment URLs.
+`check-leaks.sh` cannot read an image, so the orchestrator looks at each PNG
+first. Any publish failure → `SHOTS_SKIPPED`, and the post goes on.
+
+**Every artifact publish goes through `skills/proof/artifact.sh`.** Its
+header lists its checks. It passes `GH_TOKEN=$(gh auth token)`: the
+`gh-pr-artifact` extension can read a stale keyring token and get `404`.
+`proof/artifact.sh` runs `../inquest/check-leaks.sh`, `inquest/repro-artifact.sh`
+runs `../proof/artifact.sh`, and `ledger` sources `proof/proof.sh`, so
+`proof`, `inquest` and `ledger` ship together too.
+`/proof` publishes the `POF` artifact after the session reads frames sampled
+from the video, or leaves a copy of the video pending under
+`~/.claude/proof/out/pof-<hash of repo and branch>/` until `/ledger pr`
+publishes it. A dirty, changed, unchecked, rejected, or off-target recording drops that dir.
+`ledger` publishes it only to a PR that holds its commit, and finds the link
+with `gh pr-artifact list --commit all`: the default lists only the head
+commit's artifacts. Every failure prints `ARTIFACT_SKIPPED` or, per file, `ASSET_MISSING`, and the
+caller goes on.
 
 **lens stays out of subagents.** The razor rule says main session only,
 because the digest also reaches SubagentStart and nobody sees a subagent's

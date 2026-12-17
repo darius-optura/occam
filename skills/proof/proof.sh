@@ -277,6 +277,84 @@ proof_move_video() { # proof_move_video <mp4>  — verify and move into REPO_ROO
   echo "MP4=$dest"; echo "DURATION=$dur"
 }
 
+proof_dirty() { # proof_dirty  — 0 when the tree differs from HEAD outside untracked docs/ and the video dir
+  # razor: untracked docs/ always counts as clean; read more clean paths from proof.json if a repo serves docs/.
+  v=${VIDEO_OUT_DIR#./}; v=${v%/}
+  git status --porcelain --untracked-files=all | awk -v v="?? $v/" '
+    index($0, "?? docs/") == 1 || (v != "?? /" && index($0, v) == 1) { next } { f = 1 } END { exit !f }'
+}
+
+proof_rec_state() { # proof_rec_state  — record HEAD and whether the tree differs from it
+  proof_paths; . "$PROOF_RUN"
+  proof_set REC_SHA "$(git rev-parse HEAD)" >/dev/null
+  proof_set REC_DIRTY "$(proof_dirty && echo 1 || echo 0)" >/dev/null
+}
+
+proof_frames() { # proof_frames <mp4>  — PNGs at most 960 px wide into out/frames, paths on stdout
+  proof_paths; fd="$PROOF_HOME/out/frames"; rm -rf "$fd"; mkdir -p "$fd"
+  d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1") || return 1
+  # One frame every 3 s; a take over 2 minutes gets 40 spread evenly, so the Reads stay bounded.
+  r=$(awk -v d="$d" 'BEGIN { print (d > 120 ? 40 / d : 1 / 3) }')
+  ffmpeg -loglevel error -i "$1" -vf "fps=$r,scale='min(960,iw)':-2" "$fd/%03d.png" \
+    && proof_set FRAMES_FOR "$(shasum < "$1" | cut -c1-40)" >/dev/null && find "$fd" -name '*.png' | sort
+}
+
+proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir ledger also reads
+  proof_paths; echo "$PROOF_HOME/out/pof-$(printf '%s\n%s' "$1" "$2" | shasum | cut -c1-16)"
+}
+
+proof_pr_has() { # proof_pr_has <owner/repo> <N> <sha>  — 0: the PR holds the commit, 1: it does not, 2: lookup failed
+  # razor: the REST list stops at 250 commits; use the compare API if a PR outgrows it.
+  l=$(gh api "repos/$1/pulls/$2/commits" --paginate -q '.[].sha' 2>/dev/null) || return 2
+  printf '%s\n' "$l" | grep -qx "$3"
+}
+
+proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending POF with $SKILL_DIR/artifact.sh; remove it once the artifact publishes
+  out=$(sh "$SKILL_DIR/artifact.sh" "$2" POF "$1/body.md" "$(cat "$1/commit")" "$1/pof.mp4")
+  case $out in
+    *"ASSET $1/pof.mp4 https://"*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
+    "ARTIFACT "*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT \(.*\)/POF_PARTIAL \1 video link not confirmed/p' ;;
+    *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
+  esac
+}
+
+proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledger pr, or drop it with the reason
+  proof_paths; . "$PROOF_RUN"
+  [ -n "${MP4:-}" ] && [ -f "$MP4" ] || { echo "POF_SKIPPED no video"; return 0; }
+  pr=$(gh pr view "$NAME" --json url,state,headRefName -q '.url+" "+.state+" "+.headRefName' 2>/dev/null) || pr=""
+  url=${pr%% *}; st=${pr#* }; st=${st%% *}; branch=${pr##* }
+  # A branch name also finds a closed PR that used it before.
+  [ "$KIND" = branch ] && [ "$st" != OPEN ] && pr=""
+  if [ -n "$pr" ]; then
+    repo=${url#https://github.com/}; repo=${repo%%/pull/*}
+  else
+    [ "$KIND" = pr ] && { echo "POF_SKIPPED PR $NAME not found"; return 0; }
+    url=""; branch=$NAME
+    repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || { echo "POF_SKIPPED no GitHub repo"; return 0; }
+  fi
+  dir=$(proof_pof_dir "$repo" "$branch"); rm -rf "$dir"
+  [ -z "${1:-}" ] || { echo "POF_SKIPPED $1"; return 0; }
+  [ "$(shasum < "$MP4" | cut -c1-40)" = "${FRAMES_FOR:-}" ] \
+    || { echo "POF_SKIPPED frames not checked: run proof_frames and read them"; return 0; }
+  # The artifact claims the recorded SHA: a commit of the PR publishes now, the branch tip waits for /ledger pr.
+  [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
+  in=1; [ -z "$url" ] || { proof_pr_has "$repo" "${url##*/}" "$REC_SHA"; in=$?; }
+  if [ "$in" != 0 ]; then
+    [ "$REC_SHA" = "$(git rev-parse -q --verify "refs/heads/$branch")" ] || {
+      if [ "$in" = 2 ]; then echo "POF_SKIPPED commit lookup failed: run proof_pof again"
+      else echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; fi
+      return 0; }
+    url=""
+  fi
+  h=$(git rev-parse HEAD 2>/dev/null) && [ "$h" = "$REC_SHA" ] && ! proof_dirty \
+    || { echo "POF_SKIPPED tree changed since the recording started"; return 0; }
+  mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
+  { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }
+    echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"
+  [ -n "$url" ] || { echo "POF_PENDING $dir"; return 0; }
+  proof_pof_publish "$dir" "$url"
+}
+
 # --- Loom upload -------------------------------------------------------------------------
 # Loom has no upload API. These drive the web UI in a dedicated persistent Chrome profile
 # (LOOM_PROFILE from .claude/proof.json) that the developer logged into once. The real Chrome

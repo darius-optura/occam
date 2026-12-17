@@ -1,6 +1,6 @@
 ---
 name: proof
-description: Record a proof-of-feature video with agent-browser, live in a floating terminal-browser pane when in Rex. `/proof --setup` installs the tooling once per machine; `/proof --init` writes the repo's .claude/proof.json and prints the auth-profile commands; `/proof [pr|branch] [--loom] [story]` starts the dev server, logs in via auth profiles, walks the change in a recorded Chrome and writes an mp4; `--loom` also uploads it to Loom and prints the share link. Use when asked to "record a proof", "make the PoF video", or "/proof".
+description: Record a proof-of-feature video with agent-browser, live in a floating terminal-browser pane when in Rex. `/proof --setup` installs the tooling once per machine; `/proof --init` writes the repo's .claude/proof.json and prints the auth-profile commands; `/proof [pr|branch] [--loom] [story]` starts the dev server, logs in via auth profiles, walks the change in a recorded Chrome, writes an mp4, and publishes it as the PR's `POF` pull request artifact (or leaves it for `/ledger pr` when no PR exists); `--loom` also uploads it to Loom and prints the share link. Use when asked to "record a proof", "make the PoF video", or "/proof".
 argument-hint: "[--setup | --init | [pr-number | branch] [--loom] [story outline]]"
 allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 ---
@@ -9,7 +9,8 @@ allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 
 You drive a real Chrome through a feature and record it. No scripts. You decide
 where to go from the diff, the repo's docs, and an optional story outline. Output
-is an mp4 in the repo's `videoOutDir`, and with `--loom` a Loom share link.
+is an mp4 in the repo's `videoOutDir`, published as the PR's `POF` artifact (or left
+for `/ledger pr` when no PR exists), and with `--loom` a Loom share link.
 
 `proof.sh`, `cursor.js` and `reference.md` sit beside this file. Read the named
 section of `reference.md` when a step points at it.
@@ -45,6 +46,8 @@ argument; strip it before the rest is parsed.
   video. The pointer dot from `cursor.js` is the only marker.
 - Create only the data the feature itself creates. No fixtures, no cleanup writes.
 - Never `git add` the video or `.claude/proof.json`. `--init` writes; the developer commits.
+- The mp4 publishes with the POF artifact only after you Read its sampled frames ("POF
+  artifact"). A frame with data that may not leave the machine stops the publish.
 - Loom is best-effort. An upload failure never fails the recording; it becomes a
   `loom: skipped — <reason>` line. Never navigate the Loom window while the developer
   logs in: the callback is several hops and any `open` kills it.
@@ -68,6 +71,8 @@ changed=""
 if ! command -v agent-browser >/dev/null 2>&1; then npm i -g agent-browser; changed="$changed agent-browser"; fi
 if ! agent-browser doctor 2>/dev/null | grep -qi 'chrome'; then agent-browser install; changed="$changed chrome-for-testing"; fi
 if ! command -v ffmpeg >/dev/null 2>&1; then echo "ffmpeg missing: brew install ffmpeg"; exit 1; fi
+if ! gh extension list 2>/dev/null | grep -q gh-pr-artifact; then gh extension install github/gh-pr-artifact; changed="$changed gh-pr-artifact"; fi
+echo "POF artifacts need the Pull Request Artifacts feature preview: github.com → profile picture → Feature preview, once."
 agent-browser doctor
 echo "changed:${changed:- nothing}"
 ```
@@ -191,6 +196,7 @@ fi
 SLUG=$(proof_slug "$NAME"); DATE=$(date +%Y-%m-%d)
 proof_set KIND "$KIND"; proof_set NAME "$NAME"; proof_set SLUG "$SLUG"; proof_set DATE "$DATE"
 proof_set STORY "$STORY"; proof_set MP4_OUT "$OUT/$SLUG-$DATE.mp4"
+proof_rec_state
 wc -l < "$OUT/changed-files.txt"; head -3 "$OUT/change-context.md"
 ```
 
@@ -346,6 +352,35 @@ fi
 The upload runs after teardown, in its own browser session, so a slow Loom never holds
 the dev server. `LOOM_FAILED <why>` → the mp4 is intact; report the reason under `loom:`.
 
+### POF artifact
+
+Publish the recording as the PR's `POF` pull request artifact, at the SHA it recorded.
+A second run publishes a new version under the same name. The video leaves the machine, so
+look at it first:
+
+```bash
+. "$HOME/.claude/proof/out/run-current.env"; . "$SKILL_DIR/proof.sh"
+proof_frames "$MP4"
+```
+
+Read each PNG it prints. It samples one frame every 3 s, or 40 spread evenly over a take
+longer than 2 minutes, so a screen shown for less than the gap can fall between two samples.
+Frames are at most 960 px wide, but the video publishes at full size: small text unreadable
+in a frame can still be readable in the video.
+No frames printed → run `proof_pof 'frames not checked'`. A frame that shows a token, a local path, or personal data that
+is not a `.claude/proof.json` user → run `proof_pof 'frame <n> shows <what>'`. It publishes
+nothing and drops an older pending POF of the branch. Else run it bare:
+
+```bash
+. "$HOME/.claude/proof/out/run-current.env"; . "$SKILL_DIR/proof.sh"
+proof_pof
+```
+
+`POF <url>` → report it. `POF_PARTIAL <url> …` → report `pof: <url> (video link not
+confirmed; open it)`. `POF_PENDING <dir>` → no open PR yet, or the PR lacks the recorded
+commit; push it, and `/ledger pr` publishes a copy of the checked mp4. `POF_SKIPPED <why>` → report
+`pof: skipped — <why>`; the mp4 is intact.
+
 ### Report
 
 Exact shape, nothing else after it:
@@ -358,6 +393,7 @@ gaps: <none | list>
 server: <reused | started+stopped>
 trimmed: <s removed | 0s (disabled)>
 loom: <share URL | skipped — <reason> | not requested>
+pof: <artifact URL | artifact URL (video link not confirmed; open it) | pending — /ledger pr publishes it | skipped — <reason>>
 risk: <the Merge risk line from bail, then its gap lines | skipped — no PR>
 ```
 

@@ -112,12 +112,13 @@ written from its documentation and is marked unverified in the skill.
 ## proof records the feature, you stay off the mouse
 
 Claude starts your dev server, logs in as a real user, drives a headed Chrome
-through the change, and writes an mp4. There is no script to maintain. The
+through the change, writes an mp4, and publishes it as the PR's `POF` pull
+request artifact. There is no script to maintain. The
 walk is planned from the diff, the PR body, and the repo's own docs, and you
 approve the plan before anything runs.
 
 ```bash
-/proof --setup                  # once per machine: agent-browser, Chrome for Testing
+/proof --setup                  # once per machine: agent-browser, Chrome for Testing, gh-pr-artifact
 /proof --init                   # once per repo: writes .claude/proof.json, prints auth save lines
 /proof 3704                     # walk PR 3704 and record it
 /proof                          # same for the current branch
@@ -145,10 +146,15 @@ approve the plan before anything runs.
 6. **Trim.** Agent think time between actions is what makes a raw take long.
    Every still span is cut to its first `stillKeep` seconds, so each distinct
    screen still shows.
-7. **Report.** The mp4 lands in `videoOutDir`. You commit it; the skill never
-   does. The report is six lines: path, duration, chapters done of planned,
+7. **POF artifact.** Claude reads frames sampled from the video. When none
+   shows data that may not leave the machine, the video publishes as the
+   PR's `POF` pull request artifact, tied to the commit it recorded. A later
+   run publishes a new version. With no PR yet, it waits for `/ledger pr`.
+   A tree with changes outside untracked `docs/` and the video folder publishes nothing.
+8. **Report.** The mp4 lands in `videoOutDir`. You commit it; the skill never
+   does. The report gives the path, duration, chapters done of planned,
    gaps, whether the server was reused or started and stopped, seconds
-   trimmed, and with `--loom` the share link.
+   trimmed, the POF artifact, and with `--loom` the share link.
 
 A story outline names one scenario the video must cover, in order, with named
 actors. Actors map to the `role` of each user in `.claude/proof.json`, and the
@@ -226,8 +232,10 @@ staged paths and the recent log, and commits at once. Nothing staged means
 nothing happens. `/ledger pr` reads the branch diff against its base and
 writes the PR; `/ledger pr <N>` rewrites an existing PR from its own diff.
 
-The PR is two texts. The description holds the change bullets and one link,
-so a squash merge carries only the bullets into the commit:
+The PR is two texts. The description holds the change bullets, a `POF:` link
+to the PR's `POF` artifact when one exists, and one `Details:` link, so a
+squash merge carries only the bullets into the commit. A POF that `/proof`
+left pending for the branch publishes when ledger creates or edits the PR:
 
 ```
 - Add --loom to upload the finished video through Loom's web UI.
@@ -277,9 +285,13 @@ a session link.
 `lens` needs Node.js, Rex and `terminal-browser`. Its page loads pinned
 libraries from esm.sh and jsDelivr.
 
-`proof` needs `agent-browser` and Chrome for Testing, which `/proof --setup`
-installs, and `ffmpeg` on `PATH`, which it does not. `--loom` needs a Loom
-plan that allows uploads.
+`proof` needs `agent-browser`, Chrome for Testing and the `github/gh-pr-artifact`
+extension, which `/proof --setup` installs, and `ffmpeg` on `PATH`, which it
+does not. `--loom` needs a Loom plan that allows uploads.
+
+The `POF` and `Inquest repro` pull request artifacts need the Pull Request
+Artifacts feature preview, turned on once on github.com. Without it, `proof`
+skips the publish and `inquest` posts its threads without screenshots.
 
 `inquest` runs a second opinion through the Codex companion when the `codex`
 CLI and the openai-codex plugin are both present. When either is missing it
