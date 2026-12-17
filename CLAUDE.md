@@ -28,7 +28,9 @@ tests/razor-config.test.js
 tests/razor-activate.test.js
 tests/razor-skill-gate.test.js
 tests/inquest-watch.test.js
-tests/upload-shots.test.js
+tests/repro-artifact.test.js
+tests/artifact.test.js
+tests/ledger-pof.test.js
 tests/sticky-update.test.js
 tests/prove-scratch.test.js
 tests/bench-sweep.test.js
@@ -252,11 +254,20 @@ with the `proof` helpers, under its own `PROOF_HOME`, and provers can prove
 a page in the app with `agent-browser`. `proof_server_start` refuses a
 server from another checkout (`SERVER_OTHER_TREE`). No config → provers
 work as before. Every proof carries a `scope:` line, what the repro ran
-against and what it did not cover; the thread posts it. Shots post as
-`<img>` on the thread through `skills/inquest/upload-shots.sh`, which hosts
-them via the PR page in the `~/.config/proof/github` profile and posts
-nothing. `check-leaks.sh` cannot read an image, so the orchestrator looks at
-each PNG first. Any upload failure → `SHOTS_SKIPPED`, and the post goes on.
+against and what it did not cover; the thread posts it. After the user
+picks Post, each round publishes its `Inquest repro` pull request artifact at
+the head SHA through `skills/inquest/repro-artifact.sh`, and shots post as
+`<img>` on the thread from that artifact's attachment URLs.
+`check-leaks.sh` cannot read an image, so the orchestrator looks at each PNG
+first. Any publish failure → `SHOTS_SKIPPED`, and the post goes on.
+
+**Every artifact publish goes through `skills/proof/artifact.sh`.** It
+checks the extension, runs `check-leaks.sh` on the copy it publishes, checks
+that the commit is on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
+`gh-pr-artifact` extension can read a stale keyring token and get `404`.
+`/proof` publishes the `POF` artifact, or leaves it pending under
+`~/.claude/proof/out/pof-<slug>/` until `/ledger pr` publishes it. Every
+failure prints `ARTIFACT_SKIPPED`, and the caller goes on.
 
 **lens stays out of subagents.** The razor rule says main session only,
 because the digest also reaches SubagentStart and nobody sees a subagent's
