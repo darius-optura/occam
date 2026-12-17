@@ -229,46 +229,89 @@ test('proof_server_start reuses a listener only when it serves the same tree', a
 
 // proof_pof publishes the POF through the fake gh, or leaves it for ledger.
 const { fakeGh, readLog } = require('./fake-gh');
-const POF_SHA = 'ae38ed7fe69c01323c90d211813582c053624376';
-function pof({ kind = 'pr', name = '7', dirty = '0', extra = {} } = {}) {
+const crypto = require('node:crypto');
+const pofKey = (repo, branch) => `pof-${crypto.createHash('sha1').update(`${repo}\n${branch}`).digest('hex').slice(0, 16)}`;
+function pofHome() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-pof-'));
-  const mp4 = path.join(home, 'x.mp4'); fs.writeFileSync(mp4, 'video');
-  const set = { SKILL_DIR: path.join(root, 'skills', 'proof'), KIND: kind, NAME: name, SLUG: 'ignored',
-    STORY: 'As an admin, save the form; expect a toast.', MP4: mp4, REC_SHA: POF_SHA, REC_DIRTY: dirty, DATE: '2026-12-17' };
-  const sets = Object.entries(set).map(([k, v]) => `proof_set ${k} '${v}' >/dev/null`).join('; ');
-  const out = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; ${sets}; proof_pof`], {
-    encoding: 'utf8', env: fakeGh(home, extra) });
-  return { out, log: readLog(home), pending: path.join(home, 'out', 'pof-o-r-feat-x') };
+  const repo = path.join(home, 'repo'); fs.mkdirSync(repo);
+  const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.email=a@b', '-c', 'user.name=t', ...a], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'feat/x'); git('commit', '-q', '--allow-empty', '-m', 'base');
+  const sha = git('rev-parse', 'HEAD');
+  const mp4 = path.join(home, 'x.mp4');
+  const run = ({ kind = 'pr', name = '7', dirty = '0', rec = sha, args = '', extra = {} } = {}) => {
+    fs.writeFileSync(mp4, 'video');
+    const set = { SKILL_DIR: path.join(root, 'skills', 'proof'), KIND: kind, NAME: name, SLUG: 'ignored',
+      STORY: 'As an admin, save the form; expect a toast.', MP4: mp4, REC_SHA: rec, REC_DIRTY: dirty, DATE: '2026-12-17' };
+    const sets = Object.entries(set).map(([k, v]) => `proof_set ${k} '${v}' >/dev/null`).join('; ');
+    const out = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; ${sets}; cd "${repo}"; proof_pof ${args}`], {
+      encoding: 'utf8', env: fakeGh(home, { HEAD_OID: sha, ...extra }) });
+    return { out, log: readLog(home) };
+  };
+  return { git, sha, mp4, run, pending: path.join(home, 'out', pofKey('o/r', 'feat/x')) };
 }
+const NO_PR = { kind: 'branch', name: 'feat/x', extra: { NO_PR: '1' } };
 
 test('proof_pof publishes POF at the recorded SHA when a PR exists', () => {
-  const { out, log, pending } = pof();
+  const h = pofHome();
+  const { out, log } = h.run();
   assert.match(out, /^POF https:\/\/github\.com\/o\/r\/pull\/7\/artifacts\/7$/m, out);
-  assert.match(log, /pr-artifact publish \S+ body\.md#POF --commit ae38ed7f\S* --attach 1\.mp4/);
-  assert.ok(!fs.existsSync(pending), 'a published POF left a pending one');
+  assert.match(log, new RegExp(`pr-artifact publish \\S+ body\\.md#POF --commit ${h.sha.slice(0, 8)}\\S* --attach 1\\.mp4`));
+  assert.ok(!fs.existsSync(h.pending), 'a published POF left a pending one');
 });
 
 test('proof_pof keeps a POF that failed to publish under the repo and head branch, for ledger', () => {
-  const { out, pending } = pof({ extra: { FAIL: '1' } });
+  const h = pofHome();
+  const { out } = h.run({ extra: { FAIL: '1' } });
   assert.match(out, /^POF_SKIPPED .*Not Found \(kept for \/ledger pr\)$/m, out);
-  assert.ok(fs.existsSync(path.join(pending, 'body.md')), 'ledger cannot find the kept POF');
+  assert.ok(fs.existsSync(path.join(h.pending, 'body.md')), 'ledger cannot find the kept POF');
 });
 
-test('proof_pof leaves a pending POF when no PR exists', () => {
-  const { out, log, pending } = pof({ kind: 'branch', name: 'feat/x', extra: { NO_PR: '1' } });
+test('proof_pof leaves a pending POF with its own copy of the checked video', () => {
+  const h = pofHome();
+  const { out, log } = h.run(NO_PR);
   assert.match(out, /^POF_PENDING /m, out);
   assert.doesNotMatch(log, /pr-artifact publish/);
-  const body = fs.readFileSync(path.join(pending, 'body.md'), 'utf8');
-  assert.ok(body.includes('As an admin, save the form') && body.includes('ae38ed7f'), body);
-  assert.strictEqual(fs.readFileSync(path.join(pending, 'commit'), 'utf8').trim(), POF_SHA);
-  assert.ok(fs.readFileSync(path.join(pending, 'mp4'), 'utf8').trim().endsWith('x.mp4'));
+  const body = fs.readFileSync(path.join(h.pending, 'body.md'), 'utf8');
+  assert.ok(body.includes('As an admin, save the form') && body.includes(h.sha.slice(0, 8)), body);
+  assert.strictEqual(fs.readFileSync(path.join(h.pending, 'commit'), 'utf8').trim(), h.sha);
+  fs.writeFileSync(h.mp4, 'a later recording');
+  assert.strictEqual(fs.readFileSync(path.join(h.pending, 'pof.mp4'), 'utf8'), 'video');
 });
 
-test('proof_pof skips a dirty recording', () => {
-  const { out, log, pending } = pof({ dirty: '1' });
+test('proof_pof skips a dirty recording and drops the pending POF of the branch', () => {
+  const h = pofHome();
+  h.run(NO_PR);
+  const { out, log } = h.run({ ...NO_PR, dirty: '1' });
   assert.match(out, /^POF_SKIPPED tree was dirty: commit, push and record again/m);
   assert.doesNotMatch(log, /pr-artifact publish/);
-  assert.ok(!fs.existsSync(pending));
+  assert.ok(!fs.existsSync(h.pending), 'a dirty run kept the older pending POF');
+});
+
+test('proof_pof with a skip reason drops the pending POF of the branch', () => {
+  const h = pofHome();
+  h.run(NO_PR);
+  const { out } = h.run({ ...NO_PR, args: "'frame 3 shows a token'" });
+  assert.match(out, /^POF_SKIPPED frame 3 shows a token$/m, out);
+  assert.ok(!fs.existsSync(h.pending), 'a rejected run kept the older pending POF');
+});
+
+test('proof_pof skips a recording whose commit is not on the target', () => {
+  const h = pofHome();
+  h.git('checkout', '-q', '-b', 'other'); h.git('commit', '-q', '--allow-empty', '-m', 'stacked');
+  const rec = h.git('rev-parse', 'HEAD');
+  for (const opts of [{}, NO_PR]) {
+    const { out, log } = h.run({ ...opts, rec });
+    assert.match(out, new RegExp(`^POF_SKIPPED recorded commit ${rec.slice(0, 8)} is not on feat/x`, 'm'), out);
+    assert.doesNotMatch(log, /pr-artifact publish/);
+    assert.ok(!fs.existsSync(h.pending));
+  }
+});
+
+test('proof_pof_dir gives distinct dirs to branches with the same slug', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-key-'));
+  const dir = b => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_pof_dir o/r '${b}'`], { encoding: 'utf8' }).trim();
+  assert.strictEqual(dir('feat/a-b'), path.join(home, 'out', pofKey('o/r', 'feat/a-b')));
+  assert.notStrictEqual(dir('feat/a-b'), dir('feat-a/b'));
 });
 
 test('proof_rec_state counts an untracked source file as dirty, but not docs or the video folder', () => {

@@ -292,35 +292,38 @@ proof_frames() { # proof_frames <mp4>  — one PNG every 3 s into out/frames, pa
 }
 
 proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir ledger also reads
-  proof_paths; echo "$PROOF_HOME/out/pof-$(proof_slug "$1/$2")"
+  proof_paths; echo "$PROOF_HOME/out/pof-$(printf '%s\n%s' "$1" "$2" | shasum | cut -c1-16)"
 }
 
 proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending POF; remove it on success
-  out=$(sh "${SKILL_DIR:-$CLAUDE_PLUGIN_ROOT/skills/proof}/artifact.sh" "$2" POF "$1/body.md" \
-    "$(cat "$1/commit")" "$(cat "$1/mp4")")
+  out=$(sh "$SKILL_DIR/artifact.sh" "$2" POF "$1/body.md" "$(cat "$1/commit")" "$1/pof.mp4")
   case $out in
     "ARTIFACT "*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
     *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
   esac
 }
 
-proof_pof() { # proof_pof  — publish the POF artifact, or leave it for /ledger pr when no PR exists
+proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledger pr, or drop it with the reason
   proof_paths; . "$PROOF_RUN"
   [ -n "${MP4:-}" ] && [ -f "$MP4" ] || { echo "POF_SKIPPED no video"; return 0; }
-  # The artifact claims the recorded SHA, so the recorded tree must be that commit.
-  [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
-  pr=$(gh pr view "$NAME" --json url,headRefName -q '.url+" "+.headRefName' 2>/dev/null) || pr=""
+  pr=$(gh pr view "$NAME" --json url,headRefOid,headRefName -q '.url+" "+.headRefOid+" "+.headRefName' 2>/dev/null) || pr=""
   if [ -n "$pr" ]; then
-    url=${pr%% *}; branch=${pr#* }; repo=${url#https://github.com/}; repo=${repo%%/pull/*}
+    url=${pr%% *}; pr=${pr#* }; tip=${pr%% *}; branch=${pr#* }
+    repo=${url#https://github.com/}; repo=${repo%%/pull/*}
   else
     [ "$KIND" = pr ] && { echo "POF_SKIPPED PR $NAME not found"; return 0; }
-    url=""; branch=$NAME
+    url=""; branch=$NAME; tip=$NAME
     repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || { echo "POF_SKIPPED no GitHub repo"; return 0; }
   fi
-  dir=$(proof_pof_dir "$repo" "$branch"); rm -rf "$dir"; mkdir -p "$dir"
+  dir=$(proof_pof_dir "$repo" "$branch"); rm -rf "$dir"
+  [ -z "${1:-}" ] || { echo "POF_SKIPPED $1"; return 0; }
+  # The artifact claims the recorded SHA, so the recorded tree must be that commit, on the target.
+  [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
+  git merge-base --is-ancestor "$REC_SHA" "$tip" 2>/dev/null \
+    || { echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; return 0; }
+  mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
   { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }
     echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"
-  printf '%s\n' "$REC_SHA" > "$dir/commit"; printf '%s\n' "$MP4" > "$dir/mp4"
   [ -n "$url" ] || { echo "POF_PENDING $dir"; return 0; }
   proof_pof_publish "$dir" "$url"
 }

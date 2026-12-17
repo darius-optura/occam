@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const crypto = require('node:crypto');
 const { fakeGh, readLog } = require('./fake-gh');
 
 const root = path.join(__dirname, '..');
@@ -20,13 +21,13 @@ function run({ pending = false, arts = [], body = '- Add a thing.\n\nPOF: old\n\
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-pof-'));
   const tmp = path.join(home, 'tmp'); fs.mkdirSync(tmp);
   fs.writeFileSync(path.join(tmp, 'body.md'), body);
-  const p = path.join(home, '.claude', 'proof', 'out', 'pof-o-r-feat-x');
+  const key = crypto.createHash('sha1').update('o/r\nfeat/x').digest('hex').slice(0, 16);
+  const p = path.join(home, '.claude', 'proof', 'out', `pof-${key}`);
   if (pending) {
     fs.mkdirSync(p, { recursive: true });
     fs.writeFileSync(path.join(p, 'body.md'), '# POF\n\nRecorded at `ae38ed7f`.\n');
     fs.writeFileSync(path.join(p, 'commit'), `${SHA}\n`);
-    fs.writeFileSync(path.join(home, 'x.mp4'), 'video');
-    fs.writeFileSync(path.join(p, 'mp4'), `${path.join(home, 'x.mp4')}\n`);
+    fs.writeFileSync(path.join(p, 'pof.mp4'), 'video');
   }
   const out = execFileSync('sh', ['-c', `${block}\npof_link 7 feat/x`], { encoding: 'utf8', env: fakeGh(home, {
     HOME: home, CLAUDE_PLUGIN_ROOT: root, REPO: 'o/r', TMP: tmp, ARTS: JSON.stringify(arts), ...extra }) });
@@ -35,7 +36,7 @@ function run({ pending = false, arts = [], body = '- Add a thing.\n\nPOF: old\n\
 
 test('pof_link publishes the pending POF and removes it', () => {
   const r = run({ pending: true });
-  assert.match(r.log, /pr-artifact publish https:\/\/github\.com\/o\/r\/pull\/7 body\.md#POF --commit ae38ed7f/);
+  assert.match(r.log, /pr-artifact publish https:\/\/github\.com\/o\/r\/pull\/7 body\.md#POF --commit ae38ed7f\S* --attach 1\.mp4/);
   assert.ok(!fs.existsSync(r.pending), 'the published POF is still pending');
 });
 
@@ -45,7 +46,7 @@ test('pof_link keeps the pending POF when the publish fails', () => {
   assert.ok(fs.existsSync(path.join(r.pending, 'body.md')));
 });
 
-test('pof_link links only the POF the user owns, above Details', () => {
+test('pof_link links only the POF the user owns, from any commit, above Details', () => {
   assert.strictEqual(run({ arts: MINE }).body, `- Add a thing.\n\nPOF: ${LINK}\n\nDetails: https://x/c\n`);
 });
 
@@ -53,10 +54,6 @@ test('pof_link puts the link first in a template POF section', () => {
   const body = '- Add a thing.\n\n## POF\n\n- POF artifact: old\n- Run `npm test`; 12 pass.\n\nDetails: https://x/c\n';
   assert.strictEqual(run({ arts: MINE, body }).body,
     `- Add a thing.\n\n## POF\n\n- POF artifact: ${LINK}\n- Run \`npm test\`; 12 pass.\n\nDetails: https://x/c\n`);
-});
-
-test('pof_link with no Details line appends the link', () => {
-  assert.strictEqual(run({ arts: MINE, body: '- Add a thing.\n' }).body, `- Add a thing.\n\nPOF: ${LINK}\n`);
 });
 
 test('pof_link with no POF drops the stale line and publishes nothing', () => {

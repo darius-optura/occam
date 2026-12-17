@@ -266,9 +266,11 @@ checks the extension, runs `check-leaks.sh` on the copy it publishes, checks
 that the commit is on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
 `gh-pr-artifact` extension can read a stale keyring token and get `404`.
 `/proof` publishes the `POF` artifact after the session reads frames sampled
-from the video, or leaves it pending under
-`~/.claude/proof/out/pof-<repo and branch slug>/` until `/ledger pr`
-publishes it. Every failure prints `ARTIFACT_SKIPPED`, and the caller goes
+from the video, or leaves a copy of the video pending under
+`~/.claude/proof/out/pof-<hash of repo and branch>/` until `/ledger pr`
+publishes it. A dirty, rejected, or off-target recording drops that dir.
+`ledger` looks the artifact up with `commit_oid=all`; the bare list shows
+only the head commit's artifacts. Every failure prints `ARTIFACT_SKIPPED`, and the caller goes
 on.
 
 **lens stays out of subagents.** The razor rule says main session only,

@@ -9,7 +9,8 @@ allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 
 You drive a real Chrome through a feature and record it. No scripts. You decide
 where to go from the diff, the repo's docs, and an optional story outline. Output
-is an mp4 in the repo's `videoOutDir`, and with `--loom` a Loom share link.
+is an mp4 in the repo's `videoOutDir`, published as the PR's `POF` artifact (or left
+for `/ledger pr` when no PR exists), and with `--loom` a Loom share link.
 
 `proof.sh`, `cursor.js` and `reference.md` sit beside this file. Read the named
 section of `reference.md` when a step points at it.
@@ -362,9 +363,10 @@ look at it first:
 proof_frames "$MP4"
 ```
 
-Read each PNG it prints. A frame that shows a token, a local path, or personal data that is
-not a `.claude/proof.json` user → do not publish; report `pof: skipped — frame <n> shows
-<what>`. Else:
+Read each PNG it prints. It samples one frame every 3 s, so a screen shown for less can
+fall between two samples. A frame that shows a token, a local path, or personal data that
+is not a `.claude/proof.json` user → run `proof_pof 'frame <n> shows <what>'`. It publishes
+nothing and drops an older pending POF of the branch. Else run it bare:
 
 ```bash
 . "$HOME/.claude/proof/out/run-current.env"; . "$SKILL_DIR/proof.sh"
@@ -372,7 +374,8 @@ proof_pof
 ```
 
 `POF <url>` → report it. `POF_PENDING <dir>` → no PR yet; `/ledger pr` publishes it after
-it creates the PR. `POF_SKIPPED <why>` → report the reason; the mp4 is intact.
+it creates the PR from a copy of the checked mp4. `POF_SKIPPED <why>` → report
+`pof: skipped — <why>`; the mp4 is intact.
 
 ### Report
 

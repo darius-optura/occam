@@ -1,6 +1,6 @@
 ---
 name: ledger
-description: Write what leaves the session. `/ledger` commits the staged changes with a conventional message; `/ledger pr [N]` writes a bullet-only PR description of the change, posts one comment with the most impactful lines, an optional shape diagram, and the main flows, links the two, then creates or edits the PR. Use when asked to "write a commit message", "commit this", "write the PR description", "open a PR", or when razor's WRITE rule points here.
+description: Write what leaves the session. `/ledger` commits the staged changes with a conventional message; `/ledger pr [N]` writes a bullet-only PR description of the change, posts one comment with the most impactful lines, an optional shape diagram, and the main flows, links the two, publishes the POF video that `/proof` left pending and links the PR's `POF` artifact, then creates or edits the PR. Use when asked to "write a commit message", "commit this", "write the PR description", "open a PR", or when razor's WRITE rule points here.
 argument-hint: "[pr [pr-number]]"
 allowed-tools: Bash, Read, Glob, Grep, AskUserQuestion
 ---
@@ -199,7 +199,8 @@ full sentence in STE. No prose paragraphs. No headings other than the ones
 below.
 
 The body is two files. `body.md` is the PR description: the change bullets,
-any template sections, and one `Details:` line. `details.md` is one PR
+any template sections, and one `Details:` line. Step 5 adds the `POF:` link
+when the PR has a POF artifact. `details.md` is one PR
 comment: the on-behalf alert, a marker, then Most impactful, Shape when the
 diff changes structure, and Main flows. The description stays short, so a
 squash merge carries only the change bullets into the commit.
@@ -208,8 +209,6 @@ squash merge carries only the change bullets into the commit.
 
 ```
 - One bullet per change, the general description. No heading above these.
-
-POF: <link to the PR's POF artifact, filled in step 5; omit when none>
 
 Details: <link to the ledger comment, filled in step 5>
 ```
@@ -348,7 +347,8 @@ Print the title, `body.md`, and `details.md` in one code block. Then ask with
 description is sent. It publishes the POF that `/proof` left pending for this
 repo and branch, then links the PR's `POF` pull request artifact you own: as
 the first bullet of a template's POF section, else as a `POF:` line above
-`Details:`, else at the end. A failed publish prints its `POF_SKIPPED` line
+`Details:`. The lookup asks for every commit, so the link stays after the head
+moves. A failed publish prints its `POF_SKIPPED` line
 and keeps the pending POF for the next run. A failed lookup prints
 `POF_LINK_SKIPPED` and leaves `body.md` as it is. The send goes on either way.
 When a pending POF exists for the branch, the step 5 preview says that
@@ -359,7 +359,7 @@ pof_link() {  # pof_link <N> <branch>
   SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
   P=$(proof_pof_dir "$REPO" "$2")
   [ -f "$P/body.md" ] && proof_pof_publish "$P" "https://github.com/$REPO/pull/$1"
-  ME=$(gh api user -q .login 2>/dev/null) && K=$(gh api "repos/$REPO/pulls/$1/artifacts" \
+  ME=$(gh api user -q .login 2>/dev/null) && K=$(gh api "repos/$REPO/pulls/$1/artifacts?commit_oid=all" \
     -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].number // empty" 2>/dev/null) \
     || { echo "POF_LINK_SKIPPED artifacts lookup failed; body.md unchanged"; return 0; }
   perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$TMP/body.md"
@@ -367,10 +367,8 @@ pof_link() {  # pof_link <N> <branch>
   U="https://github.com/$REPO/pull/$1/artifacts/$K"
   if grep -qiE '^#+ *POF *$' "$TMP/body.md"; then
     U=$U perl -0pi -e 's/^(#+ *POF *\n\n?)/$1- POF artifact: $ENV{U}\n/mi' "$TMP/body.md"
-  elif grep -q '^Details: ' "$TMP/body.md"; then
-    U=$U perl -pi -e 's{^Details: }{POF: $ENV{U}\n\nDetails: }' "$TMP/body.md"
   else
-    printf '\nPOF: %s\n' "$U" >> "$TMP/body.md"
+    U=$U perl -pi -e 's{^Details: }{POF: $ENV{U}\n\nDetails: }' "$TMP/body.md"
   fi
 }
 ```
@@ -414,4 +412,5 @@ Abort prints nothing more. Print the PR URL after Create or Edit.
 
 This skill never stages, splits, amends, rebases, or pushes. It never changes
 a PR's base, reviewers, or labels. It writes text and runs the commands that
-carry it.
+carry it. The one upload is the pending `POF` video that `/proof` recorded
+and checked, which `/ledger pr` publishes as a pull request artifact.
