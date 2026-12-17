@@ -350,7 +350,8 @@ repo and branch, when its commit is in the PR, then links the PR's `POF` pull
 request artifact you own: as the first bullet of a template's POF section, else
 as a `POF:` line above `Details:`. `gh pr-artifact list --commit all` lists every
 commit's artifacts, so the link stays after the head moves. A skipped publish
-prints its `POF_SKIPPED` line and keeps the pending POF for the next run. A failed lookup prints
+prints its `POF_SKIPPED` line and keeps the pending POF for the next run. `POF_PARTIAL <url>`
+means the artifact published but its video link is not confirmed: print it and open the URL. A failed lookup prints
 `POF_LINK_SKIPPED` and keeps the link the PR body already has. The send goes on either way.
 When a pending POF exists for the branch, the step 5 preview says that
 Create or Edit also publishes its video.

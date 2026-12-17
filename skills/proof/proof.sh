@@ -277,13 +277,17 @@ proof_move_video() { # proof_move_video <mp4>  — verify and move into REPO_ROO
   echo "MP4=$dest"; echo "DURATION=$dur"
 }
 
+proof_dirty() { # proof_dirty  — 0 when the tree differs from HEAD outside untracked docs/ and the video dir
+  # razor: untracked docs/ always counts as clean; read more clean paths from proof.json if a repo serves docs/.
+  v=${VIDEO_OUT_DIR#./}; v=${v%/}
+  git status --porcelain --untracked-files=all | awk -v v="?? $v/" '
+    index($0, "?? docs/") == 1 || (v != "?? /" && index($0, v) == 1) { next } { f = 1 } END { exit !f }'
+}
+
 proof_rec_state() { # proof_rec_state  — record HEAD and whether the tree differs from it
   proof_paths; . "$PROOF_RUN"
   proof_set REC_SHA "$(git rev-parse HEAD)" >/dev/null
-  # razor: untracked docs/ and the video dir count as clean; a repo that serves docs/ must drop it here.
-  v=${VIDEO_OUT_DIR#./}; v=${v%/}
-  d=$(git status --porcelain --untracked-files=all | grep -vE "^\?\? (docs/|$v/)" | head -1)
-  proof_set REC_DIRTY "$([ -n "$d" ] && echo 1 || echo 0)"
+  proof_set REC_DIRTY "$(proof_dirty && echo 1 || echo 0)"
 }
 
 proof_frames() { # proof_frames <mp4>  — PNGs at most 960 px wide into out/frames, paths on stdout
@@ -304,7 +308,7 @@ proof_pr_has() { # proof_pr_has <owner/repo> <N> <sha>  — 0: the PR holds the 
   printf '%s\n' "$l" | grep -qx "$3"
 }
 
-proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending POF; remove it on success
+proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending POF with $SKILL_DIR/artifact.sh; remove it once the artifact publishes
   out=$(sh "$SKILL_DIR/artifact.sh" "$2" POF "$1/body.md" "$(cat "$1/commit")" "$1/pof.mp4")
   case $out in
     *"ASSET $1/pof.mp4 https://"*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
@@ -339,6 +343,8 @@ proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledg
       return 0; }
     url=""
   fi
+  h=$(git rev-parse HEAD 2>/dev/null) && [ "$h" = "$REC_SHA" ] && ! proof_dirty \
+    || { echo "POF_SKIPPED tree changed since the recording started"; return 0; }
   mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
   { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }
     echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"

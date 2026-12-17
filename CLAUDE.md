@@ -271,7 +271,7 @@ commit is a full SHA on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
 `/proof` publishes the `POF` artifact after the session reads frames sampled
 from the video, or leaves a copy of the video pending under
 `~/.claude/proof/out/pof-<hash of repo and branch>/` until `/ledger pr`
-publishes it. A dirty, rejected, or off-target recording drops that dir.
+publishes it. A dirty, changed, rejected, or off-target recording drops that dir.
 `ledger` publishes it only to a PR that holds its commit, and finds the link
 with `gh pr-artifact list --commit all`: the default lists only the head
 commit's artifacts. Every failure prints `ARTIFACT_SKIPPED` or, per file, `ASSET_MISSING`, and the

@@ -357,6 +357,18 @@ test('proof_pof says the lookup failed, not that the commit is off the branch', 
   assert.match(out, /^POF_SKIPPED commit lookup failed/m, out);
 });
 
+test('proof_pof skips a recording whose tree changed after proof_rec_state', () => {
+  for (const change of ['commit', 'edit']) {
+    const h = pofHome();
+    if (change === 'commit') h.git('commit', '-q', '--allow-empty', '-m', 'later');
+    else fs.writeFileSync(path.join(path.dirname(h.mp4), 'repo', 'app.js'), 'x');
+    const { out, log } = h.run();
+    assert.match(out, /^POF_SKIPPED tree changed since the recording started$/m, `${change}: ${out}`);
+    assert.doesNotMatch(log, /pr-artifact publish/);
+    assert.ok(!fs.existsSync(h.pending));
+  }
+});
+
 test('proof_pof_dir gives distinct dirs to branches with the same slug', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-key-'));
   const dir = b => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_pof_dir o/r '${b}'`], { encoding: 'utf8' }).trim();
@@ -377,6 +389,9 @@ test('proof_rec_state counts an untracked source file as dirty, but not docs or 
   assert.strictEqual(state('./out/video/'), '0');
   fs.writeFileSync(path.join(repo, 'feature.js'), 'x');
   assert.strictEqual(state(), '1');
+  assert.strictEqual(state('out[x'), '1', 'a video dir that is not a valid pattern hid the change');
+  fs.rmSync(path.join(repo, 'feature.js'));
+  assert.strictEqual(state('o.t/video'), '1', 'a dot in the video dir matched another folder');
 });
 
 test('proof_frames samples PNG frames from the video', { skip: !hasFfmpeg && 'ffmpeg not on PATH' }, () => {

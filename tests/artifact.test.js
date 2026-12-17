@@ -94,3 +94,13 @@ test('a symlink never uploads, and a file name never reaches the arguments', () 
   assert.match(s.out, /^ARTIFACT_SKIPPED .*l\.png not a regular file/m);
   assert.doesNotMatch(s.log, /pr-artifact publish/);
 });
+
+test('a PR URL with anything after the number never publishes', () => {
+  for (const raw of ['https://github.com/a/b/pull/1/files/../../../../o/r/pull/7', 'https://github.com/o/r/pull/7/', 'https://github.com/o/r/pull/7#x']) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-'));
+    const body = path.join(dir, 'in.md'); fs.writeFileSync(body, 'x\n');
+    const out = execFileSync('sh', [script, raw, 'POF', body, SHA], { env: fakeGh(dir) }).toString();
+    assert.match(out, /^ARTIFACT_SKIPPED bad PR url /m, `${raw}: ${out}`);
+    assert.doesNotMatch(readLog(dir), /pr-artifact publish/);
+  }
+});

@@ -365,6 +365,8 @@ proof_frames "$MP4"
 
 Read each PNG it prints. It samples one frame every 3 s, or 40 spread evenly over a take
 longer than 2 minutes, so a screen shown for less than the gap can fall between two samples.
+Frames are at most 960 px wide, but the video publishes at full size: small text unreadable
+in a frame can still be readable in the video.
 No frames printed → run `proof_pof 'frames not checked'`. A frame that shows a token, a local path, or personal data that
 is not a `.claude/proof.json` user → run `proof_pof 'frame <n> shows <what>'`. It publishes
 nothing and drops an older pending POF of the branch. Else run it bare:

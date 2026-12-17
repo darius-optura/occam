@@ -587,6 +587,9 @@ test('ledger links the POF in both send paths, before the description is sent', 
 
 test('inquest writes repro.md outside the PR worktree', () => {
   const inquest = read('skills', 'inquest', 'SKILL.md');
-  assert.ok(/RT=\$\(mktemp -d\)/.test(inquest), 'no temp dir for repro.md');
-  assert.ok(!/[\s`]repro\.md[\s`]/.test(inquest.replace(/\$RT\/repro\.md/g, '')), 'a bare repro.md path is left');
+  // Bash calls keep no shell state: every block names the full path, never a variable set in another call.
+  const full = '"${TMPDIR:-/tmp}/inquest-<N>/repro.md"';
+  assert.ok(!/\$RT\b/.test(inquest), 'repro.md path held in a variable');
+  assert.ok(inquest.split(full).length - 1 >= 3, 'gate 8, the publish and the dry run do not name the full path');
+  assert.ok(!/[\s`]repro\.md[\s`]/.test(inquest.split(full).join('')), 'a bare repro.md path is left');
 });

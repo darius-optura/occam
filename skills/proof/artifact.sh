@@ -7,8 +7,8 @@ URL=$1; NAME=$2; BODY=$3; SHA=$4; shift 4
 skip() { echo "ARTIFACT_SKIPPED $*"; exit 0; }
 
 case $URL in https://github.com/*/*/pull/*) ;; *) skip "bad PR url $URL" ;; esac
-P=${URL#https://github.com/}; REPO=${P%%/pull/*}; N=${P##*/pull/}; N=${N%%[!0-9]*}
-[ -n "$N" ] || skip "bad PR url $URL"
+P=${URL#https://github.com/}; REPO=${P%%/pull/*}; N=${P#*/pull/}
+case $N in ''|*[!0-9]*) skip "bad PR url $URL" ;; esac
 case $REPO in */*/*|*[!A-Za-z0-9_./-]*) skip "bad PR url $URL" ;; esac
 case $SHA in *[!0-9a-f]*|'') skip "no full commit SHA: $SHA" ;; esac
 [ ${#SHA} = 40 ] || skip "no full commit SHA: $SHA"
