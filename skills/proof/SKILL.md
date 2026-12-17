@@ -45,6 +45,8 @@ argument; strip it before the rest is parsed.
   video. The pointer dot from `cursor.js` is the only marker.
 - Create only the data the feature itself creates. No fixtures, no cleanup writes.
 - Never `git add` the video or `.claude/proof.json`. `--init` writes; the developer commits.
+- The mp4 publishes with the POF artifact. The plan gate is the check of what it shows;
+  never record a screen with data that may not leave the machine.
 - Loom is best-effort. An upload failure never fails the recording; it becomes a
   `loom: skipped — <reason>` line. Never navigate the Loom window while the developer
   logs in: the callback is several hops and any `open` kills it.
@@ -68,6 +70,8 @@ changed=""
 if ! command -v agent-browser >/dev/null 2>&1; then npm i -g agent-browser; changed="$changed agent-browser"; fi
 if ! agent-browser doctor 2>/dev/null | grep -qi 'chrome'; then agent-browser install; changed="$changed chrome-for-testing"; fi
 if ! command -v ffmpeg >/dev/null 2>&1; then echo "ffmpeg missing: brew install ffmpeg"; exit 1; fi
+if ! gh extension list 2>/dev/null | grep -q gh-pr-artifact; then gh extension install github/gh-pr-artifact; changed="$changed gh-pr-artifact"; fi
+echo "POF artifacts need the Pull Request Artifacts feature preview: github.com → profile picture → Feature preview, once."
 agent-browser doctor
 echo "changed:${changed:- nothing}"
 ```
@@ -191,6 +195,8 @@ fi
 SLUG=$(proof_slug "$NAME"); DATE=$(date +%Y-%m-%d)
 proof_set KIND "$KIND"; proof_set NAME "$NAME"; proof_set SLUG "$SLUG"; proof_set DATE "$DATE"
 proof_set STORY "$STORY"; proof_set MP4_OUT "$OUT/$SLUG-$DATE.mp4"
+proof_set REC_SHA "$(git rev-parse HEAD)"
+proof_set REC_DIRTY "$([ -n "$(git status --porcelain --untracked-files=no)" ] && echo 1 || echo 0)"
 wc -l < "$OUT/changed-files.txt"; head -3 "$OUT/change-context.md"
 ```
 
@@ -346,6 +352,19 @@ fi
 The upload runs after teardown, in its own browser session, so a slow Loom never holds
 the dev server. `LOOM_FAILED <why>` → the mp4 is intact; report the reason under `loom:`.
 
+### POF artifact
+
+Publish the recording as the PR's `POF` pull request artifact, at the SHA it recorded.
+A second run publishes a new version under the same name.
+
+```bash
+. "$HOME/.claude/proof/out/run-current.env"; . "$SKILL_DIR/proof.sh"
+proof_pof
+```
+
+`POF <url>` → report it. `POF_PENDING <dir>` → no PR yet; `/ledger pr` publishes it after
+it creates the PR. `POF_SKIPPED <why>` → report the reason; the mp4 is intact.
+
 ### Report
 
 Exact shape, nothing else after it:
@@ -358,6 +377,7 @@ gaps: <none | list>
 server: <reused | started+stopped>
 trimmed: <s removed | 0s (disabled)>
 loom: <share URL | skipped — <reason> | not requested>
+pof: <artifact URL | pending — /ledger pr publishes it | skipped — <reason>>
 risk: <the Merge risk line from bail, then its gap lines | skipped — no PR>
 ```
 

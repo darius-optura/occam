@@ -277,6 +277,24 @@ proof_move_video() { # proof_move_video <mp4>  — verify and move into REPO_ROO
   echo "MP4=$dest"; echo "DURATION=$dur"
 }
 
+proof_pof() { # proof_pof  — publish the POF artifact, or leave it for /ledger pr when no PR exists
+  proof_paths; . "$PROOF_RUN"
+  [ -n "${MP4:-}" ] && [ -f "$MP4" ] || { echo "POF_SKIPPED no video"; return 0; }
+  # The artifact claims the recorded SHA, so the recorded tree must be that commit.
+  [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
+  dir="$PROOF_HOME/out/pof-$SLUG"; rm -rf "$dir"; mkdir -p "$dir"
+  { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }
+    echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"
+  printf '%s\n' "$REC_SHA" > "$dir/commit"; printf '%s\n' "$MP4" > "$dir/mp4"
+  url=$(gh pr view "$NAME" --json url -q .url 2>/dev/null) || url=""
+  [ -n "$url" ] || { echo "POF_PENDING $dir"; return 0; }
+  out=$(sh "$SKILL_DIR/artifact.sh" "$url" POF "$dir/body.md" "$REC_SHA" "$MP4")
+  case $out in
+    "ARTIFACT "*) rm -rf "$dir"; echo "POF ${out#ARTIFACT }" | head -1 ;;
+    *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
+  esac
+}
+
 # --- Loom upload -------------------------------------------------------------------------
 # Loom has no upload API. These drive the web UI in a dedicated persistent Chrome profile
 # (LOOM_PROFILE from .claude/proof.json) that the developer logged into once. The real Chrome
