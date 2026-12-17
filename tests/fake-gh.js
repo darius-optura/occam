@@ -14,6 +14,8 @@ case "$1 $2" in
   *) case "$*" in
        "api repos/o/r/commits/"*) [ -n "$NO_COMMIT" ] && exit 1; echo '{}' ;;
        "api repos/o/r/pulls/7/artifacts/7"*) cat "$STATE/body" ;;
+       "api repos/o/r/pulls/7/artifacts -q "*) printf '%s' "\${ARTS:-[]}" | jq -r "$4" ;;
+       "api user"*) echo me ;;
      esac ;;
 esac
 `;

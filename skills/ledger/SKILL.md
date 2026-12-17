@@ -209,6 +209,8 @@ squash merge carries only the change bullets into the commit.
 ```
 - One bullet per change, the general description. No heading above these.
 
+POF: <link to the PR's POF artifact, filled in step 5; omit when none>
+
 Details: <link to the ledger comment, filled in step 5>
 ```
 
@@ -342,6 +344,32 @@ Print the title, `body.md`, and `details.md` in one code block. Then ask with
 - No PR: **Create** / **Abort**.
 - PR exists: **Edit** / **Abort**.
 
+`pof_link` runs in both paths, after the PR number is known and before the
+description is sent. It publishes the POF that `/proof` left pending for this
+branch, then puts a `POF:` line above `Details:` that links the PR's `POF`
+pull request artifact you own. A template with a POF section gets the link
+as that section's first bullet instead. A failed publish prints its
+`ARTIFACT_SKIPPED` line, keeps the pending POF for the next run, and the send
+goes on.
+
+```bash
+pof_link() {  # pof_link <N> <branch>
+  ART="${CLAUDE_PLUGIN_ROOT}/skills/proof/artifact.sh"
+  P="$HOME/.claude/proof/out/pof-$(. "${CLAUDE_PLUGIN_ROOT}/skills/proof/proof.sh"; proof_slug "$2")"
+  if [ -f "$P/body.md" ]; then
+    sh "$ART" "https://github.com/$REPO/pull/$1" POF "$P/body.md" "$(cat "$P/commit")" "$(cat "$P/mp4")" \
+      | tee "$TMP/pof.out"
+    grep -q '^ARTIFACT ' "$TMP/pof.out" && rm -rf "$P"
+  fi
+  ME=$(gh api user -q .login)
+  K=$(gh api "repos/$REPO/pulls/$1/artifacts" \
+    -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].number // empty" 2>/dev/null)
+  perl -0pi -e 's/^POF: .*\n\n//m' "$TMP/body.md"
+  [ -z "$K" ] || perl -pi -e 's{^Details: }{POF: https://github.com/'"$REPO"'/pull/'"$1"'/artifacts/'"$K"'\n\nDetails: }' "$TMP/body.md"
+  true
+}
+```
+
 Create is one chained command. The comment needs the PR number, and the
 description needs the comment's URL, so the order is create, comment, edit.
 A failure mid-chain leaves a PR with the change bullets and a bare
@@ -352,6 +380,7 @@ URL=$(gh pr create --base "$BASE" --title "$TITLE" --body-file "$TMP/body.md") \
 && N=${URL##*/} && link_anchors "$N" "$TMP/details.md" \
 && C=$(gh api "repos/$REPO/issues/$N/comments" -F body=@"$TMP/details.md" -q .html_url) \
 && perl -pi -e 's{^Details: .*$}{Details: '"$C"'}' "$TMP/body.md" \
+&& pof_link "$N" "$(git branch --show-current)" \
 && gh pr edit "$N" --body-file "$TMP/body.md"
 ```
 
@@ -368,6 +397,7 @@ else
   C=$(gh api "repos/$REPO/issues/$N/comments" -F body=@"$TMP/details.md" -q .html_url)
 fi
 perl -pi -e 's{^Details: .*$}{Details: '"$C"'}' "$TMP/body.md"
+pof_link "$N" "${HEAD:-$NAME}"
 gh pr edit "$N" --body-file "$TMP/body.md"
 ```
 
