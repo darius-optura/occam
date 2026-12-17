@@ -2,6 +2,7 @@
 # artifact.sh <pr-url> <name> <body.md> <commit-sha> [file...]  — publish one pull request
 # artifact at that commit, each file attached. Prints `ARTIFACT <url>`, then per file in
 # argument order `ASSET <file> <url>` or `ASSET_MISSING <file>`; or `ARTIFACT_SKIPPED <why>`.
+# Files go by suffix, png or mp4; the caller checks their content.
 # Always exits 0: a failed publish never stops a post.
 URL=$1; NAME=$2; BODY=$3; SHA=$4; shift 4
 skip() { echo "ARTIFACT_SKIPPED $*"; exit 0; }
@@ -18,17 +19,16 @@ gh extension list 2>/dev/null | grep -q gh-pr-artifact \
 gh api "repos/$REPO/commits/$SHA" >/dev/null 2>&1 \
   || skip "$(printf %.8s "$SHA") not on GitHub: push first"
 
-[ -f "$BODY" ] && [ ! -L "$BODY" ] || skip "body not a regular file"
-# Upload private copies named <k>.<ext>: a file must not change after its check, and
-# its own name never reaches the body or the arguments. <k>.png and <k>.mp4 never split, so $att goes unquoted.
+# Upload private copies named <k>.<ext>, checked after the copy: cp -P keeps a symlink a
+# symlink, and a file's own name never reaches the body or the arguments. <k>.png and <k>.mp4 never split, so $att goes unquoted.
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
-cp "$BODY" "$D/body.md"
+cp -P "$BODY" "$D/body.md" 2>/dev/null; [ -f "$D/body.md" ] && [ ! -L "$D/body.md" ] || skip "body not a regular file"
 k=0; att=
 for f in "$@"; do
-  [ -f "$f" ] && [ ! -L "$f" ] || skip "$f not a regular file"
   ext=${f##*.}; case $ext in png|mp4) ;; *) skip "unsupported file $f" ;; esac
   k=$((k+1)); b="$k.$ext"
-  cp "$f" "$D/$b"; att="$att --attach $b"
+  cp -P "$f" "$D/$b" 2>/dev/null; [ -f "$D/$b" ] && [ ! -L "$D/$b" ] || skip "$f not a regular file"
+  att="$att --attach $b"
   printf '\n![%s](./%s)\n' "$b" "$b" >> "$D/body.md"
 done
 leak=$(bash "$(dirname "$0")/../inquest/check-leaks.sh" "$D/body.md" 2>&1) || {

@@ -262,16 +262,16 @@ the head SHA through `skills/inquest/repro-artifact.sh`, and shots post as
 `check-leaks.sh` cannot read an image, so the orchestrator looks at each PNG
 first. Any publish failure → `SHOTS_SKIPPED`, and the post goes on.
 
-**Every artifact publish goes through `skills/proof/artifact.sh`.** It
-checks that the gh-pr-artifact extension is installed, takes only `png` and
-`mp4` files and a body that is not a symlink, runs
-`skills/inquest/check-leaks.sh` on the copy it publishes, checks that the
-commit is a full SHA on GitHub, and passes `GH_TOKEN=$(gh auth token)`: the
+**Every artifact publish goes through `skills/proof/artifact.sh`.** Its
+header lists its checks. It passes `GH_TOKEN=$(gh auth token)`: the
 `gh-pr-artifact` extension can read a stale keyring token and get `404`.
+`proof/artifact.sh` runs `../inquest/check-leaks.sh`, `inquest/repro-artifact.sh`
+runs `../proof/artifact.sh`, and `ledger` sources `proof/proof.sh`, so
+`proof`, `inquest` and `ledger` ship together too.
 `/proof` publishes the `POF` artifact after the session reads frames sampled
 from the video, or leaves a copy of the video pending under
 `~/.claude/proof/out/pof-<hash of repo and branch>/` until `/ledger pr`
-publishes it. A dirty, changed, rejected, or off-target recording drops that dir.
+publishes it. A dirty, changed, unchecked, rejected, or off-target recording drops that dir.
 `ledger` publishes it only to a PR that holds its commit, and finds the link
 with `gh pr-artifact list --commit all`: the default lists only the head
 commit's artifacts. Every failure prints `ARTIFACT_SKIPPED` or, per file, `ASSET_MISSING`, and the

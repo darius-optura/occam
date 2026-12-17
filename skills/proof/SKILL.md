@@ -393,7 +393,7 @@ gaps: <none | list>
 server: <reused | started+stopped>
 trimmed: <s removed | 0s (disabled)>
 loom: <share URL | skipped — <reason> | not requested>
-pof: <artifact URL | pending — /ledger pr publishes it | skipped — <reason>>
+pof: <artifact URL | artifact URL (video link not confirmed; open it) | pending — /ledger pr publishes it | skipped — <reason>>
 risk: <the Merge risk line from bail, then its gap lines | skipped — no PR>
 ```
 

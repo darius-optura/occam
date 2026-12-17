@@ -295,7 +295,8 @@ proof_frames() { # proof_frames <mp4>  — PNGs at most 960 px wide into out/fra
   d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1") || return 1
   # One frame every 3 s; a take over 2 minutes gets 40 spread evenly, so the Reads stay bounded.
   r=$(awk -v d="$d" 'BEGIN { print (d > 120 ? 40 / d : 1 / 3) }')
-  ffmpeg -loglevel error -i "$1" -vf "fps=$r,scale='min(960,iw)':-2" "$fd/%03d.png" && find "$fd" -name '*.png' | sort
+  ffmpeg -loglevel error -i "$1" -vf "fps=$r,scale='min(960,iw)':-2" "$fd/%03d.png" \
+    && proof_set FRAMES_FOR "$(shasum < "$1" | cut -c1-40)" >/dev/null && find "$fd" -name '*.png' | sort
 }
 
 proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir ledger also reads
@@ -313,6 +314,8 @@ proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending 
   case $out in
     *"ASSET $1/pof.mp4 https://"*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
     "ARTIFACT "*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT \(.*\)/POF_PARTIAL \1 video link not confirmed/p' ;;
+    "ARTIFACT_SKIPPED leak"*|"ARTIFACT_SKIPPED body not"*|"ARTIFACT_SKIPPED unsupported"*|"ARTIFACT_SKIPPED $1/"*)
+      rm -rf "$1"; echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (record again)" ;;
     *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
   esac
 }
@@ -333,6 +336,8 @@ proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledg
   fi
   dir=$(proof_pof_dir "$repo" "$branch"); rm -rf "$dir"
   [ -z "${1:-}" ] || { echo "POF_SKIPPED $1"; return 0; }
+  [ "$(shasum < "$MP4" | cut -c1-40)" = "${FRAMES_FOR:-}" ] \
+    || { echo "POF_SKIPPED frames not checked: run proof_frames and read them"; return 0; }
   # The artifact claims the recorded SHA: a commit of the PR publishes now, the branch tip waits for /ledger pr.
   [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
   in=1; [ -z "$url" ] || { proof_pr_has "$repo" "${url##*/}" "$REC_SHA"; in=$?; }

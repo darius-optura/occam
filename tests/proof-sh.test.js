@@ -238,10 +238,10 @@ function pofHome() {
   git('init', '-q', '-b', 'feat/x'); git('commit', '-q', '--allow-empty', '-m', 'base');
   const sha = git('rev-parse', 'HEAD');
   const mp4 = path.join(home, 'x.mp4');
-  const run = ({ kind = 'pr', name = '7', dirty = '0', rec = sha, args = '', extra = {} } = {}) => {
+  const run = ({ kind = 'pr', name = '7', dirty = '0', rec = sha, args = '', extra = {}, frames = crypto.createHash('sha1').update('video').digest('hex') } = {}) => {
     fs.writeFileSync(mp4, 'video');
     const set = { SKILL_DIR: path.join(root, 'skills', 'proof'), KIND: kind, NAME: name, SLUG: 'ignored',
-      STORY: 'As an admin, save the form; expect a toast.', MP4: mp4, REC_SHA: rec, REC_DIRTY: dirty, DATE: '2026-12-17' };
+      STORY: 'As an admin, save the form; expect a toast.', MP4: mp4, REC_SHA: rec, REC_DIRTY: dirty, DATE: '2026-12-17', FRAMES_FOR: frames };
     const sets = Object.entries(set).map(([k, v]) => `proof_set ${k} '${v}' >/dev/null`).join('; ');
     const out = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; ${sets}; cd "${repo}"; proof_pof ${args}`], {
       encoding: 'utf8', env: fakeGh(home, { PR_COMMITS: sha, ...extra }) });
@@ -369,6 +369,26 @@ test('proof_pof skips a recording whose tree changed after proof_rec_state', () 
   }
 });
 
+test('proof_pof never publishes a video whose frames were not sampled', () => {
+  for (const frames of ['', crypto.createHash('sha1').update('an earlier take').digest('hex')]) {
+    const h = pofHome();
+    const { out, log } = h.run({ frames });
+    assert.match(out, /^POF_SKIPPED frames not checked: run proof_frames and read them$/m, out);
+    assert.doesNotMatch(log, /pr-artifact publish/);
+    assert.ok(!fs.existsSync(h.pending));
+  }
+});
+
+test('proof_pof_publish drops a pending POF that no retry can publish', () => {
+  const h = pofHome();
+  h.run(NO_PR);
+  fs.appendFileSync(path.join(h.pending, 'body.md'), 'see /Users/someone/notes\n');
+  const out = execFileSync('sh', ['-c', `. "${sh}"; SKILL_DIR="${path.join(root, 'skills', 'proof')}"; proof_pof_publish "${h.pending}" https://github.com/o/r/pull/7`],
+    { encoding: 'utf8', env: fakeGh(path.dirname(h.mp4)) });
+  assert.match(out, /^POF_SKIPPED leak: .* \(record again\)$/m, out);
+  assert.ok(!fs.existsSync(h.pending), 'an unpublishable POF stayed pending');
+});
+
 test('proof_pof_dir gives distinct dirs to branches with the same slug', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-key-'));
   const dir = b => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_pof_dir o/r '${b}'`], { encoding: 'utf8' }).trim();
@@ -411,4 +431,6 @@ test('proof_frames samples PNG frames from the video', { skip: !hasFfmpeg && 'ff
   const many = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_frames "${long}"`], { encoding: 'utf8' }).trim().split('\n');
   assert.ok(many.length >= 38 && many.length <= 41, `${many.length} frames`);
   assert.strictEqual(fs.readFileSync(many[0]).readUInt32BE(16), 960);
+  const run = fs.readFileSync(path.join(home, 'out', 'run-current.env'), 'utf8');
+  assert.ok(run.includes(`FRAMES_FOR='${crypto.createHash('sha1').update(fs.readFileSync(long)).digest('hex')}'`), run);
 });

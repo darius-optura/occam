@@ -104,3 +104,16 @@ test('a PR URL with anything after the number never publishes', () => {
     assert.doesNotMatch(readLog(dir), /pr-artifact publish/);
   }
 });
+
+test('a body swapped for a symlink after its check never publishes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-'));
+  const body = path.join(dir, 'in.md'); fs.writeFileSync(body, 'x\n');
+  const secret = path.join(dir, 'secret.txt'); fs.writeFileSync(secret, 'reviewer-private-note\n');
+  const bin = path.join(dir, 'bin'); fs.mkdirSync(bin);
+  // artifact.sh calls mktemp between the check and the copy: swap the body there.
+  fs.writeFileSync(path.join(bin, 'mktemp'), `#!/bin/sh\nrm -f '${body}'; ln -s '${secret}' '${body}'\nexec /usr/bin/mktemp "$@"\n`, { mode: 0o755 });
+  const env = fakeGh(dir); env.PATH = `${bin}:${env.PATH}`;
+  const out = execFileSync('sh', [script, PR, 'POF', body, SHA], { env }).toString();
+  assert.match(out, /^ARTIFACT_SKIPPED body not a regular file$/m, out);
+  assert.doesNotMatch(readLog(dir), /pr-artifact publish/);
+});

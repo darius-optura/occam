@@ -434,7 +434,7 @@ failure → STOP, report, fix. No write call until all pass:
    Every shot to upload passed the image check under "Repro artifact and
    shots".
    ```bash
-   bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md "${TMPDIR:-/tmp}/inquest-<N>/repro.md"
+   bash "$SKILL_DIR/check-leaks.sh" review.json sticky.md "$HOME/.claude/inquest/<owner>-<repo>-<N>/repro.md"
    ```
 9. The PR head did not move since the review. Run it again right before the
    write, after the user confirms:
@@ -545,9 +545,10 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
 
   **Repro artifact and shots.** Every posted round publishes one pull
   request artifact named `Inquest repro` at `HEAD_SHA`, and its attachment
-  URLs host the shots. Write `"${TMPDIR:-/tmp}/inquest-<N>/repro.md"`, outside the PR's worktree;
-  `mkdir -p` its folder first. Bash calls keep no shell state, so every
-  block names this full path, never a variable. The file holds one
+  URLs host the shots. Write `"$HOME/.claude/inquest/<owner>-<repo>-<N>/repro.md"`, outside the PR's worktree;
+  `mkdir -p` its folder first. Every block names this full path: a random
+  temp dir is unknown to later Bash calls, `$HOME` keeps it from other
+  users, and the repo and PR keep two reviews apart. The file holds one
   `## <file:line>` section per proven finding: its proof scope, its run
   command, and its source and output, each in a fence longer than any
   backtick run inside it. A round with none holds the one line
@@ -558,7 +559,7 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   `HEAD_OK` (see the Order under "Post"), run:
 
   ```bash
-  sh "$SKILL_DIR/repro-artifact.sh" "<PR url>" "$HEAD_SHA" "${TMPDIR:-/tmp}/inquest-<N>/repro.md" <png>...
+  sh "$SKILL_DIR/repro-artifact.sh" "<PR url>" "$HEAD_SHA" "$HOME/.claude/inquest/<owner>-<repo>-<N>/repro.md" <png>...
   ```
 
   Each `SHOT <png> <url>` → the `<img>` line on that finding's thread.
@@ -650,7 +651,7 @@ labels, no edits.
 
 Every phase, todo, and gate runs — including Codex and the sticky
 cp + validate. Zero writes, no confirmation prompt, no `repro-artifact.sh`
-run. Print `"${TMPDIR:-/tmp}/inquest-<N>/repro.md"`, the review JSON
+run. Print `"$HOME/.claude/inquest/<owner>-<repo>-<N>/repro.md"`, the review JSON
 payload, the sticky body, and the final event (noting if Rule 0 or the CI gate
 moved it). `--archive` is also skipped — print that it would archive.
 
