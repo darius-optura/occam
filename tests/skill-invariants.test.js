@@ -481,7 +481,10 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
   assert.ok(/^\s+scope: /m.test(prover) && prove.includes('`scope: <the prover\'s scope>`'),
     'a proof no longer says what it did not cover');
   const inquest = read('skills', 'inquest', 'SKILL.md');
-  assert.ok(inquest.includes('Proof scope:') && inquest.includes('upload-shots.sh'), 'inquest posts no scope or shots');
+  assert.ok(inquest.includes('Proof scope:') && inquest.includes('repro-artifact.sh'), 'inquest posts no scope or shots');
+  // the artifact publish is a visible PR write, so it waits for the user's Post.
+  assert.ok(/After the user picks \*\*Post\*\*/.test(inquest) && /no `repro-artifact\.sh`\s+run/.test(inquest),
+    'the repro artifact publishes before the user confirms or under --dry-run');
   // images skip check-leaks, so a person-level look at each PNG gates the upload.
   assert.ok(/Read each PNG/.test(inquest), 'shots upload without the image check');
 });
