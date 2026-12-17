@@ -9,7 +9,9 @@ skip() { echo "ARTIFACT_SKIPPED $*"; exit 0; }
 case $URL in https://github.com/*/*/pull/*) ;; *) skip "bad PR url $URL" ;; esac
 P=${URL#https://github.com/}; REPO=${P%%/pull/*}; N=${P##*/pull/}; N=${N%%[!0-9]*}
 [ -n "$N" ] || skip "bad PR url $URL"
-[ -n "$SHA" ] || skip "no commit"
+case $REPO in */*/*|*[!A-Za-z0-9_./-]*) skip "bad PR url $URL" ;; esac
+case $SHA in *[!0-9a-f]*|'') skip "no full commit SHA: $SHA" ;; esac
+[ ${#SHA} = 40 ] || skip "no full commit SHA: $SHA"
 
 gh extension list 2>/dev/null | grep -q gh-pr-artifact \
   || skip "gh-pr-artifact not installed: run /proof --setup"

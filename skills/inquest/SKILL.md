@@ -550,7 +550,8 @@ bash "$SKILL_DIR/check-sticky.sh" sticky.md   # must print OK
   round with none holds the one line `No proven finding at <first 8 of HEAD_SHA>.`
   Read each PNG in `$TMPDIR/prove-<sha>/`. A shot that shows a token, a
   local path, or personal data that is not a `.claude/proof.json` user → do
-  not upload it. Then run:
+  not upload it. After the user picks **Post** and gate item 9 prints
+  `HEAD_OK` (see the Order under "Post"), run:
 
   ```bash
   sh "$SKILL_DIR/repro-artifact.sh" "<PR url>" "$HEAD_SHA" repro.md <png>...

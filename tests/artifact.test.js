@@ -57,11 +57,14 @@ test('a body with a local path never publishes', () => {
   assert.doesNotMatch(r.log, /pr-artifact publish/);
 });
 
-test('an empty commit never publishes', () => {
+test('a commit that is not a full SHA, or a malformed repo, never publishes', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-'));
   const body = path.join(dir, 'in.md'); fs.writeFileSync(body, 'x\n');
-  const out = execFileSync('sh', [script, PR, 'POF', body, ''], { env: fakeGh(dir) }).toString();
-  assert.match(out, /^ARTIFACT_SKIPPED no commit/m);
+  const cases = [[PR, ''], [PR, 'main'], [PR, SHA.slice(0, 8)], [PR, SHA.toUpperCase()], ['https://github.com/a/b/c/pull/7', SHA]];
+  for (const [url, sha] of cases) {
+    const out = execFileSync('sh', [script, url, 'POF', body, sha], { env: fakeGh(dir) }).toString();
+    assert.match(out, /^ARTIFACT_SKIPPED (no full commit SHA|bad PR url)/m, `${url} ${sha}: ${out}`);
+  }
   assert.doesNotMatch(readLog(dir), /pr-artifact publish/);
 });
 

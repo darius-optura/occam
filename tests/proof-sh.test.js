@@ -244,7 +244,7 @@ function pofHome() {
       STORY: 'As an admin, save the form; expect a toast.', MP4: mp4, REC_SHA: rec, REC_DIRTY: dirty, DATE: '2026-12-17' };
     const sets = Object.entries(set).map(([k, v]) => `proof_set ${k} '${v}' >/dev/null`).join('; ');
     const out = execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; ${sets}; cd "${repo}"; proof_pof ${args}`], {
-      encoding: 'utf8', env: fakeGh(home, { HEAD_OID: sha, ...extra }) });
+      encoding: 'utf8', env: fakeGh(home, { PR_COMMITS: sha, ...extra }) });
     return { out, log: readLog(home) };
   };
   return { git, sha, mp4, run, pending: path.join(home, 'out', pofKey('o/r', 'feat/x')) };
@@ -307,14 +307,40 @@ test('proof_pof skips a recording whose commit is not on the target', () => {
   }
 });
 
-test('proof_pof on a PR keeps an unpushed recording pending for ledger', () => {
+test('proof_pof on a PR keeps an unpushed recording at the branch tip pending for ledger', () => {
   const h = pofHome();
-  const pushed = h.sha;
   h.git('commit', '-q', '--allow-empty', '-m', 'local');
   const rec = h.git('rev-parse', 'HEAD');
-  const { out } = h.run({ rec, extra: { HEAD_OID: pushed, NO_COMMIT: '1' } });
-  assert.match(out, new RegExp(`^POF_SKIPPED ${rec.slice(0, 8)} not on GitHub: push first \\(kept for /ledger pr\\)$`, 'm'), out);
+  const { out, log } = h.run({ rec, extra: { PR_COMMITS: h.sha } });
+  assert.match(out, /^POF_PENDING /m, out);
+  assert.doesNotMatch(log, /pr-artifact publish/);
   assert.strictEqual(fs.readFileSync(path.join(h.pending, 'commit'), 'utf8').trim(), rec);
+});
+
+test('proof_pof for a branch never publishes to a closed PR that reused its name', () => {
+  const h = pofHome();
+  const { out, log } = h.run({ kind: 'branch', name: 'feat/x', extra: { PR_STATE: 'CLOSED', PR_COMMITS: 'other' } });
+  assert.match(out, /^POF_PENDING /m, out);
+  assert.doesNotMatch(log, /pr-artifact publish/);
+});
+
+test('proof_pof never takes a base-branch commit as the POF', () => {
+  const h = pofHome();
+  h.git('commit', '-q', '--allow-empty', '-m', 'feature');
+  const tip = h.git('rev-parse', 'HEAD');
+  for (const opts of [{ extra: { PR_COMMITS: tip } }, { kind: 'branch', name: 'feat/x', extra: { NO_PR: '1' } }]) {
+    const { out, log } = h.run({ ...opts, rec: h.sha });
+    assert.match(out, new RegExp(`^POF_SKIPPED recorded commit ${h.sha.slice(0, 8)} is not on feat/x`, 'm'), out);
+    assert.doesNotMatch(log, /pr-artifact publish/);
+    assert.ok(!fs.existsSync(h.pending));
+  }
+});
+
+test('proof_pof keeps the POF pending when the PR commit lookup fails', () => {
+  const h = pofHome();
+  const { out, log } = h.run({ extra: { API_FAIL: '1' } });
+  assert.match(out, /^POF_PENDING /m, out);
+  assert.doesNotMatch(log, /pr-artifact publish/);
 });
 
 test('proof_pof keeps the pending POF when the video link was not attached', () => {
@@ -336,11 +362,12 @@ test('proof_rec_state counts an untracked source file as dirty, but not docs or 
   const repo = path.join(home, 'repo'); fs.mkdirSync(repo);
   const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'pipe' });
   git('init', '-q'); git('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'base');
-  const state = () => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_set VIDEO_OUT_DIR out/video >/dev/null; cd "${repo}"; proof_rec_state >/dev/null; . "$PROOF_HOME/out/run-current.env"; echo "$REC_DIRTY"`],
+  const state = (v = 'out/video') => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_set VIDEO_OUT_DIR '${v}' >/dev/null; cd "${repo}"; proof_rec_state >/dev/null; . "$PROOF_HOME/out/run-current.env"; echo "$REC_DIRTY"`],
     { encoding: 'utf8' }).trim();
   fs.mkdirSync(path.join(repo, 'docs')); fs.writeFileSync(path.join(repo, 'docs', 'spec.md'), 'x');
   fs.mkdirSync(path.join(repo, 'out', 'video'), { recursive: true }); fs.writeFileSync(path.join(repo, 'out', 'video', 'a.mp4'), 'x');
   assert.strictEqual(state(), '0');
+  assert.strictEqual(state('./out/video/'), '0');
   fs.writeFileSync(path.join(repo, 'feature.js'), 'x');
   assert.strictEqual(state(), '1');
 });

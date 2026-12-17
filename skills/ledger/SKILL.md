@@ -351,7 +351,7 @@ request artifact you own: as the first bullet of a template's POF section, else
 as a `POF:` line above `Details:`. `gh pr-artifact list --commit all` lists every
 commit's artifacts, so the link stays after the head moves. A skipped publish
 prints its `POF_SKIPPED` line and keeps the pending POF for the next run. A failed lookup prints
-`POF_LINK_SKIPPED` and leaves `body.md` as it is. The send goes on either way.
+`POF_LINK_SKIPPED` and keeps the link the PR body already has. The send goes on either way.
 When a pending POF exists for the branch, the step 5 preview says that
 Create or Edit also publishes its video.
 
@@ -360,13 +360,18 @@ pof_link() {  # pof_link <N> <branch>
   SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
   P=$(proof_pof_dir "$REPO" "$2"); PR="https://github.com/$REPO/pull/$1"
   if [ -f "$P/body.md" ]; then
-    if gh pr view "$PR" --json commits -q '.commits[].oid' | grep -qx "$(cat "$P/commit")"; then
-      proof_pof_publish "$P" "$PR"
-    else echo "POF_SKIPPED $(cut -c1-8 "$P/commit") is not in PR #$1 (kept for /ledger pr)"; fi
+    proof_pr_has "$REPO" "$1" "$(cat "$P/commit")"
+    case $? in
+      0) proof_pof_publish "$P" "$PR" ;;
+      1) echo "POF_SKIPPED $(cut -c1-8 "$P/commit") is not in PR #$1 (kept for /ledger pr)" ;;
+      *) echo "POF_SKIPPED commit lookup failed (kept for /ledger pr)" ;;
+    esac
   fi
   ME=$(gh api user -q .login 2>/dev/null) && U=$(GH_TOKEN=$(gh auth token) gh pr-artifact list "$PR" --commit all \
     --json name,creator,url -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].url // empty" 2>/dev/null) \
-    || { echo "POF_LINK_SKIPPED artifacts lookup failed; body.md unchanged"; return 0; }
+    || { echo "POF_LINK_SKIPPED artifacts lookup failed; kept the PR's current link"
+         U=$(gh pr view "$PR" --json body -q .body 2>/dev/null \
+           | sed -n -E 's/^(POF: |- POF artifact: )(https:[^ ]+)$/\2/p' | head -1); }
   perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$TMP/body.md"
   [ -n "$U" ] || return 0
   if grep -qiE '^#+ *POF *$' "$TMP/body.md"; then

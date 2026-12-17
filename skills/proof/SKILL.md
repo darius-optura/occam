@@ -373,8 +373,8 @@ nothing and drops an older pending POF of the branch. Else run it bare:
 proof_pof
 ```
 
-`POF <url>` → report it. `POF_PENDING <dir>` → no PR yet; `/ledger pr` publishes it after
-it creates the PR from a copy of the checked mp4. `POF_SKIPPED <why>` → report
+`POF <url>` → report it. `POF_PENDING <dir>` → no open PR yet, or the PR lacks the recorded
+commit; push it, and `/ledger pr` publishes a copy of the checked mp4. `POF_SKIPPED <why>` → report
 `pof: skipped — <why>`; the mp4 is intact.
 
 ### Report

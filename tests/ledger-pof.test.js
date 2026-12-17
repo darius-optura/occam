@@ -47,6 +47,13 @@ test('pof_link keeps a pending POF whose commit is not in the PR', () => {
   assert.ok(fs.existsSync(path.join(r.pending, 'body.md')));
 });
 
+test('pof_link keeps the pending POF when the PR commit lookup fails', () => {
+  const r = run({ pending: true, extra: { API_FAIL: '1' } });
+  assert.match(r.out, /^POF_SKIPPED commit lookup failed \(kept for \/ledger pr\)$/m, r.out);
+  assert.doesNotMatch(r.log, /pr-artifact publish/);
+  assert.ok(fs.existsSync(path.join(r.pending, 'body.md')));
+});
+
 test('pof_link keeps the pending POF when the publish fails', () => {
   const r = run({ pending: true, extra: { FAIL: '1' } });
   assert.match(r.out, /^POF_SKIPPED .*kept for \/ledger pr/m);
@@ -71,8 +78,9 @@ test('pof_link with no POF drops the stale line and publishes nothing', () => {
   assert.doesNotMatch(log, /pr-artifact publish/);
 });
 
-test('pof_link leaves the body as it is when the lookup fails', () => {
-  const r = run({ arts: MINE, extra: { API_FAIL: '1' } });
-  assert.strictEqual(r.body, '- Add a thing.\n\nPOF: old\n\nDetails: https://x/c\n');
+test('pof_link keeps the live PR link when the lookup fails', () => {
+  const body = '- Add a thing.\n\nDetails: https://x/c\n';
+  const r = run({ arts: MINE, body, extra: { API_FAIL: '1', PR_BODY: `- Old.\n\nPOF: ${LINK}\n\nDetails: https://x/c` } });
+  assert.strictEqual(r.body, `- Add a thing.\n\nPOF: ${LINK}\n\nDetails: https://x/c\n`);
   assert.match(r.out, /^POF_LINK_SKIPPED/m);
 });

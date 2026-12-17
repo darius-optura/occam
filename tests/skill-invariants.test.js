@@ -485,6 +485,7 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
   // the artifact publish is a visible PR write, so it waits for the user's Post.
   assert.ok(/\*\*Post\*\* → continue to Post below/.test(inquest)
     && /\n### Post\n\nOrder: gate item 9[\s\S]*?`repro-artifact\.sh`[\s\S]*?then the reviews POST\./.test(inquest)
+    && /After the user picks \*\*Post\*\*[^\n]*\n?[^\n]*run:\n\n\s*```bash\n\s*sh "\$SKILL_DIR\/repro-artifact\.sh"/.test(inquest)
     && /no `repro-artifact\.sh`\s+run/.test(inquest),
     'the repro artifact publishes before the user confirms or under --dry-run');
   // images skip check-leaks, so a person-level look at each PNG gates the upload.

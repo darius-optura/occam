@@ -271,8 +271,8 @@ from the video, or leaves a copy of the video pending under
 publishes it. A dirty, rejected, or off-target recording drops that dir.
 `ledger` publishes it only to a PR that holds its commit, and finds the link
 with `gh pr-artifact list --commit all`: the default lists only the head
-commit's artifacts. Every failure prints `ARTIFACT_SKIPPED`, and the caller goes
-on.
+commit's artifacts. Every failure prints `ARTIFACT_SKIPPED` or, per file, `ASSET_MISSING`, and the
+caller goes on.
 
 **lens stays out of subagents.** The razor rule says main session only,
 because the digest also reaches SubagentStart and nobody sees a subagent's

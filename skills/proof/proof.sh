@@ -280,9 +280,9 @@ proof_move_video() { # proof_move_video <mp4>  — verify and move into REPO_ROO
 proof_rec_state() { # proof_rec_state  — record HEAD and whether the tree differs from it
   proof_paths; . "$PROOF_RUN"
   proof_set REC_SHA "$(git rev-parse HEAD)" >/dev/null
-  # razor: docs/ and the video folder never reach the dev server; a repo that serves other
-  # untracked paths needs its own list here.
-  d=$(git status --porcelain --untracked-files=all | grep -vE "^\?\? (docs/|${VIDEO_OUT_DIR:-docs/proof}/)" | head -1)
+  # razor: untracked docs/ and the video dir count as clean; a repo that serves docs/ must drop it here.
+  v=${VIDEO_OUT_DIR:-docs/proof}; v=${v#./}; v=${v%/}
+  d=$(git status --porcelain --untracked-files=all | grep -vE "^\?\? (docs/|$v/)" | head -1)
   proof_set REC_DIRTY "$([ -n "$d" ] && echo 1 || echo 0)"
 }
 
@@ -293,6 +293,12 @@ proof_frames() { # proof_frames <mp4>  — one PNG every 3 s into out/frames, pa
 
 proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir ledger also reads
   proof_paths; echo "$PROOF_HOME/out/pof-$(printf '%s\n%s' "$1" "$2" | shasum | cut -c1-16)"
+}
+
+proof_pr_has() { # proof_pr_has <owner/repo> <N> <sha>  — 0: the PR holds the commit, 1: it does not, 2: lookup failed
+  # razor: the REST list stops at 250 commits; use the compare API if a PR outgrows it.
+  l=$(gh api "repos/$1/pulls/$2/commits" --paginate -q '.[].sha' 2>/dev/null) || return 2
+  printf '%s\n' "$l" | grep -qx "$3"
 }
 
 proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending POF; remove it on success
@@ -307,21 +313,27 @@ proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending 
 proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledger pr, or drop it with the reason
   proof_paths; . "$PROOF_RUN"
   [ -n "${MP4:-}" ] && [ -f "$MP4" ] || { echo "POF_SKIPPED no video"; return 0; }
-  pr=$(gh pr view "$NAME" --json url,headRefOid,headRefName -q '.url+" "+.headRefOid+" "+.headRefName' 2>/dev/null) || pr=""
+  pr=$(gh pr view "$NAME" --json url,state,headRefName -q '.url+" "+.state+" "+.headRefName' 2>/dev/null) || pr=""
+  url=${pr%% *}; st=${pr#* }; st=${st%% *}; branch=${pr##* }
+  # A branch name also finds a closed PR that used it before.
+  [ "$KIND" = branch ] && [ "$st" != OPEN ] && pr=""
   if [ -n "$pr" ]; then
-    url=${pr%% *}; pr=${pr#* }; tip=${pr%% *}; branch=${pr#* }
     repo=${url#https://github.com/}; repo=${repo%%/pull/*}
   else
     [ "$KIND" = pr ] && { echo "POF_SKIPPED PR $NAME not found"; return 0; }
-    url=""; branch=$NAME; tip=$NAME
+    url=""; branch=$NAME
     repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || { echo "POF_SKIPPED no GitHub repo"; return 0; }
   fi
   dir=$(proof_pof_dir "$repo" "$branch"); rm -rf "$dir"
   [ -z "${1:-}" ] || { echo "POF_SKIPPED $1"; return 0; }
-  # The artifact claims the recorded SHA, so the recorded tree must be that commit, on the target.
+  # The artifact claims the recorded SHA: a commit of the PR publishes now, the branch tip waits for /ledger pr.
   [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
-  git merge-base --is-ancestor "$REC_SHA" "$tip" 2>/dev/null || git merge-base --is-ancestor "$REC_SHA" "$branch" 2>/dev/null \
-    || { echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; return 0; }
+  in=1; [ -z "$url" ] || { proof_pr_has "$repo" "${url##*/}" "$REC_SHA"; in=$?; }
+  if [ "$in" != 0 ]; then
+    [ "$REC_SHA" = "$(git rev-parse -q --verify "refs/heads/$branch")" ] \
+      || { echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; return 0; }
+    url=""
+  fi
   mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
   { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }
     echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"
