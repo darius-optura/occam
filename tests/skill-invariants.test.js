@@ -483,7 +483,9 @@ test('Prove runs the app only where proof is set up, and stops it', () => {
   const inquest = read('skills', 'inquest', 'SKILL.md');
   assert.ok(inquest.includes('Proof scope:') && inquest.includes('repro-artifact.sh'), 'inquest posts no scope or shots');
   // the artifact publish is a visible PR write, so it waits for the user's Post.
-  assert.ok(/After the user picks \*\*Post\*\*/.test(inquest) && /no `repro-artifact\.sh`\s+run/.test(inquest),
+  assert.ok(/\*\*Post\*\* → continue to Post below/.test(inquest)
+    && /\n### Post\n\nOrder: gate item 9[\s\S]*?`repro-artifact\.sh`[\s\S]*?then the reviews POST\./.test(inquest)
+    && /no `repro-artifact\.sh`\s+run/.test(inquest),
     'the repro artifact publishes before the user confirms or under --dry-run');
   // images skip check-leaks, so a person-level look at each PNG gates the upload.
   assert.ok(/Read each PNG/.test(inquest), 'shots upload without the image check');
@@ -572,3 +574,12 @@ test('scrutiny gives the orchestrator the resolved Core path for text-read agent
   assert.ok(!/regrades again/.test(judge), 'core repeats the rescore rule');
 });
 
+test('ledger links the POF in both send paths, before the description is sent', () => {
+  const ledger = read('skills', 'ledger', 'SKILL.md');
+  const sends = [...ledger.matchAll(/```bash\n([\s\S]*?)\n```/g)].map(m => m[1]).filter(b => /gh pr edit "\$N"/.test(b));
+  assert.strictEqual(sends.length, 2, 'expected the Create and the Edit block');
+  for (const b of sends) {
+    const link = b.indexOf('pof_link "$N"');
+    assert.ok(link >= 0 && link < b.indexOf('gh pr edit "$N"'), b);
+  }
+});

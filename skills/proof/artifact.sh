@@ -17,23 +17,21 @@ gh api "repos/$REPO/commits/$SHA" >/dev/null 2>&1 \
   || skip "$(printf %.8s "$SHA") not on GitHub: push first"
 
 # Upload private copies named <k>.<ext>: a file must not change after its check, and
-# its own name never reaches the body or the arguments.
+# its own name never reaches the body or the arguments. <k>.<ext> never splits, so $att goes unquoted.
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 cp "$BODY" "$D/body.md"
-k=0
+k=0; att=
 for f in "$@"; do
   [ -f "$f" ] && [ ! -L "$f" ] || skip "$f not a regular file"
   k=$((k+1)); ext=$(printf '%s' "${f##*.}" | tr -cd 'A-Za-z0-9'); b="$k.${ext:-bin}"
-  cp "$f" "$D/$b"; printf '%s' "$f" > "$D/$k.name"; printf '%s' "$b" > "$D/$k.b"
+  cp "$f" "$D/$b"; att="$att --attach $b"
   printf '\n![%s](./%s)\n' "$b" "$b" >> "$D/body.md"
 done
 leak=$(bash "$(dirname "$0")/../inquest/check-leaks.sh" "$D/body.md" 2>&1) \
   || skip "leak: $(printf '%s\n' "$leak" | grep -m1 '^LEAK')"
 
-set --; i=0
-while [ $i -lt $k ]; do i=$((i+1)); set -- "$@" --attach "$(cat "$D/$i.b")"; done
 # The extension can read a stale keyring token and get 404; pass the current one.
-out=$(cd "$D" && GH_TOKEN=$(gh auth token) gh pr-artifact publish "$URL" "body.md#$NAME" --commit "$SHA" "$@" 2>&1) \
+out=$(cd "$D" && GH_TOKEN=$(gh auth token) gh pr-artifact publish "$URL" "body.md#$NAME" --commit "$SHA" $att 2>&1) \
   || skip "$(printf '%s\n' "$out" | tail -1 | awk -F '\t' '{print $NF}')"
 K=$(printf '%s\n' "$out" | awk -F '\t' '$1 ~ /^(created|updated)$/ {print $2; exit}')
 [ -n "$K" ] || skip "no artifact number in: $out"
@@ -45,8 +43,8 @@ echo "ARTIFACT https://github.com/$REPO/pull/$N/artifacts/$K"
 gh api "repos/$REPO/pulls/$N/artifacts/$K" -q .artifact.body \
   | grep -v '^[[:space:]]*$' | tail -n "$k" > "$D/links"
 i=0
-while [ $i -lt $k ]; do
-  i=$((i+1)); f=$(cat "$D/$i.name")
+for f in "$@"; do
+  i=$((i+1))
   u=$(sed -n "${i}p" "$D/links" | grep -oE 'https://github.com/user-attachments/assets/[A-Za-z0-9-]+' | head -1)
   [ -n "$u" ] && echo "ASSET $f $u" || echo "ASSET_MISSING $f"
 done

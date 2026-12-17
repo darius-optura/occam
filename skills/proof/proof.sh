@@ -288,7 +288,7 @@ proof_rec_state() { # proof_rec_state  — record HEAD and whether the tree diff
 
 proof_frames() { # proof_frames <mp4>  — one PNG every 3 s into out/frames, paths on stdout
   proof_paths; fd="$PROOF_HOME/out/frames"; rm -rf "$fd"; mkdir -p "$fd"
-  ffmpeg -loglevel error -i "$1" -vf fps=1/3 "$fd/%03d.png" && ls "$fd"/*.png
+  ffmpeg -loglevel error -i "$1" -vf fps=1/3 "$fd/%03d.png" && find "$fd" -name '*.png' | sort
 }
 
 proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir ledger also reads
@@ -298,7 +298,8 @@ proof_pof_dir() { # proof_pof_dir <owner/repo> <branch>  — the pending POF dir
 proof_pof_publish() { # proof_pof_publish <dir> <pr-url>  — publish a pending POF; remove it on success
   out=$(sh "$SKILL_DIR/artifact.sh" "$2" POF "$1/body.md" "$(cat "$1/commit")" "$1/pof.mp4")
   case $out in
-    "ARTIFACT "*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
+    *"ASSET $1/pof.mp4 https://"*) rm -rf "$1"; printf '%s\n' "$out" | sed -n '1s/^ARTIFACT /POF /p' ;;
+    "ARTIFACT "*) echo "POF_SKIPPED video not attached (kept for /ledger pr)" ;;
     *) echo "POF_SKIPPED ${out#ARTIFACT_SKIPPED } (kept for /ledger pr)" ;;
   esac
 }
@@ -319,7 +320,7 @@ proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledg
   [ -z "${1:-}" ] || { echo "POF_SKIPPED $1"; return 0; }
   # The artifact claims the recorded SHA, so the recorded tree must be that commit, on the target.
   [ "${REC_DIRTY:-1}" = 0 ] || { echo "POF_SKIPPED tree was dirty: commit, push and record again"; return 0; }
-  git merge-base --is-ancestor "$REC_SHA" "$tip" 2>/dev/null \
+  git merge-base --is-ancestor "$REC_SHA" "$tip" 2>/dev/null || git merge-base --is-ancestor "$REC_SHA" "$branch" 2>/dev/null \
     || { echo "POF_SKIPPED recorded commit $(printf %.8s "$REC_SHA") is not on $branch"; return 0; }
   mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
   { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }

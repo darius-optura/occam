@@ -30,7 +30,7 @@ function run({ pending = false, arts = [], body = '- Add a thing.\n\nPOF: old\n\
     fs.writeFileSync(path.join(p, 'pof.mp4'), 'video');
   }
   const out = execFileSync('sh', ['-c', `${block}\npof_link 7 feat/x`], { encoding: 'utf8', env: fakeGh(home, {
-    HOME: home, CLAUDE_PLUGIN_ROOT: root, REPO: 'o/r', TMP: tmp, ARTS: JSON.stringify(arts), ...extra }) });
+    HOME: home, CLAUDE_PLUGIN_ROOT: root, REPO: 'o/r', TMP: tmp, ARTS: JSON.stringify(arts), PR_COMMITS: `x\n${SHA}`, ...extra }) });
   return { out, log: readLog(home), body: fs.readFileSync(path.join(tmp, 'body.md'), 'utf8'), pending: p };
 }
 
@@ -40,6 +40,13 @@ test('pof_link publishes the pending POF and removes it', () => {
   assert.ok(!fs.existsSync(r.pending), 'the published POF is still pending');
 });
 
+test('pof_link keeps a pending POF whose commit is not in the PR', () => {
+  const r = run({ pending: true, extra: { PR_COMMITS: 'other' } });
+  assert.match(r.out, /^POF_SKIPPED ae38ed7f is not in PR #7 \(kept for \/ledger pr\)$/m, r.out);
+  assert.doesNotMatch(r.log, /pr-artifact publish/);
+  assert.ok(fs.existsSync(path.join(r.pending, 'body.md')));
+});
+
 test('pof_link keeps the pending POF when the publish fails', () => {
   const r = run({ pending: true, extra: { FAIL: '1' } });
   assert.match(r.out, /^POF_SKIPPED .*kept for \/ledger pr/m);
@@ -47,7 +54,9 @@ test('pof_link keeps the pending POF when the publish fails', () => {
 });
 
 test('pof_link links only the POF the user owns, from any commit, above Details', () => {
-  assert.strictEqual(run({ arts: MINE }).body, `- Add a thing.\n\nPOF: ${LINK}\n\nDetails: https://x/c\n`);
+  const r = run({ arts: MINE });
+  assert.match(r.log, /GH_TOKEN=tok pr-artifact list https:\/\/github\.com\/o\/r\/pull\/7 --commit all/);
+  assert.strictEqual(r.body, `- Add a thing.\n\nPOF: ${LINK}\n\nDetails: https://x/c\n`);
 });
 
 test('pof_link puts the link first in a template POF section', () => {

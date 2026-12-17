@@ -307,6 +307,23 @@ test('proof_pof skips a recording whose commit is not on the target', () => {
   }
 });
 
+test('proof_pof on a PR keeps an unpushed recording pending for ledger', () => {
+  const h = pofHome();
+  const pushed = h.sha;
+  h.git('commit', '-q', '--allow-empty', '-m', 'local');
+  const rec = h.git('rev-parse', 'HEAD');
+  const { out } = h.run({ rec, extra: { HEAD_OID: pushed, NO_COMMIT: '1' } });
+  assert.match(out, new RegExp(`^POF_SKIPPED ${rec.slice(0, 8)} not on GitHub: push first \\(kept for /ledger pr\\)$`, 'm'), out);
+  assert.strictEqual(fs.readFileSync(path.join(h.pending, 'commit'), 'utf8').trim(), rec);
+});
+
+test('proof_pof keeps the pending POF when the video link was not attached', () => {
+  const h = pofHome();
+  const { out } = h.run({ extra: { SHORT: '1' } });
+  assert.match(out, /^POF_SKIPPED video not attached \(kept for \/ledger pr\)$/m, out);
+  assert.ok(fs.existsSync(path.join(h.pending, 'pof.mp4')), 'the copy to publish again is gone');
+});
+
 test('proof_pof_dir gives distinct dirs to branches with the same slug', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-key-'));
   const dir = b => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; proof_pof_dir o/r '${b}'`], { encoding: 'utf8' }).trim();
