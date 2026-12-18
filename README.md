@@ -235,7 +235,10 @@ writes the PR; `/ledger pr <N>` rewrites an existing PR from its own diff.
 The PR is two texts. The description holds the change bullets, a `POF:` link
 to the PR's `POF` artifact when one exists, and one `Details:` link, so a
 squash merge carries only the bullets into the commit. A POF that `/proof`
-left pending for the branch publishes when ledger creates or edits the PR:
+left pending for the branch publishes when ledger creates or edits the PR.
+A repo whose `REVIEW.md`, template or `CLAUDE.md` limits what the body may hold
+gets only that; the bullets and both links move to the comment, and a pull
+request artifact those files name, such as `Change`, publishes too:
 
 ```
 - Add --loom to upload the finished video through Loom's web UI.

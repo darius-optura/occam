@@ -192,13 +192,21 @@ their results, one bullet each, taken from the session's own output. When
 nothing ran, write one bullet that says what was not run and why.
 Never invent a result.
 
+Where those files set rules for what the body may hold, they beat step 3:
+the body holds only what they allow. Each part they forbid moves to
+`details.md`, right after its marker: the change bullets, the `Details:`
+line, and the POF link (`pof_link` writes into `details.md`). Where they
+name a pull request artifact for the detail, such as `Change`, write
+`$TMP/<name>.md` in the shape they give; step 5 publishes it.
+
 ### 3. Body
 
 Every block is a bullet list. Every bullet is one line, imperative mood, a
 full sentence in STE. No prose paragraphs. No headings other than the ones
 below.
 
-The body is two files. `body.md` is the PR description: the change bullets,
+The body is two files, unless the repo's rules limit the body (step 2).
+`body.md` is the PR description: the change bullets,
 any template sections, and one `Details:` line. Step 5 adds the POF link
 (a `POF:` line, or a bullet in a template POF section) when the PR has a POF
 artifact. `details.md` is one PR
@@ -338,7 +346,8 @@ title unless the user asks to change it.
 
 ### 5. Confirm and send
 
-Print the title, `body.md`, and `details.md` in one code block. Then ask with
+Print the title, `body.md`, `details.md`, and each artifact file from step 2
+in one code block. Then ask with
 `AskUserQuestion`, two options, set by step 1:
 
 - No PR: **Create** / **Abort**.
@@ -348,7 +357,8 @@ Print the title, `body.md`, and `details.md` in one code block. Then ask with
 description is sent. It publishes the POF that `/proof` left pending for this
 repo and branch, when its commit is in the PR, then links the PR's `POF` pull
 request artifact you own: as the first bullet of a template's POF section, else
-as a `POF:` line above `Details:`. `gh pr-artifact list --commit all` lists every
+as a `POF:` line above `Details:`, else at the end of `details.md` when step 2
+moved the link there. `gh pr-artifact list --commit all` lists every
 commit's artifacts, so the link stays after the head moves. A skipped publish
 prints its `POF_SKIPPED` line and keeps the pending POF for the next run. `POF_PARTIAL <url>`
 means the artifact published but its video link is not confirmed: print it and open the URL. A failed lookup prints
@@ -357,8 +367,8 @@ When a pending POF exists for the branch, the step 5 preview says that
 Create or Edit also publishes its video.
 
 ```bash
-pof_link() {  # pof_link <N> <branch>
-  SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
+pof_link() {  # pof_link <N> <branch> <file the link goes in>
+  F=$3; SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
   P=$(proof_pof_dir "$REPO" "$2"); PR="https://github.com/$REPO/pull/$1"
   if [ -f "$P/body.md" ]; then
     proof_pr_has "$REPO" "$1" "$(cat "$P/commit")"
@@ -371,30 +381,35 @@ pof_link() {  # pof_link <N> <branch>
   ME=$(gh api user -q .login 2>/dev/null) && U=$(GH_TOKEN=$(gh auth token) gh pr-artifact list "$PR" --commit all \
     --json name,creator,url -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].url // empty" 2>/dev/null) \
     || { echo "POF_LINK_SKIPPED artifacts lookup failed; kept the PR's current link"
-         U=$(gh pr view "$PR" --json body -q .body 2>/dev/null \
+         U=$(gh pr view "$PR" --json body,comments 2>/dev/null \
+           -q '.body, (.comments[] | select(.body | contains("<!-- ledger:details -->")) | .body)' \
            | sed -n -E 's/^(POF: |- POF artifact: )(https:[^ ]+)$/\2/p' | head -1)
          case ${U#"https://github.com/$REPO/pull/$1/artifacts/"} in "$U"|''|*[!0-9]*) U= ;; esac; }
-  perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$TMP/body.md"
+  perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$F"
   [ -n "$U" ] || return 0
-  if grep -qiE '^#+ *POF *$' "$TMP/body.md"; then
-    U=$U perl -0pi -e 's/^(#+ *POF *\n\n?)/$1- POF artifact: $ENV{U}\n/mi' "$TMP/body.md"
+  if grep -qiE '^#+ *POF *$' "$F"; then
+    U=$U perl -0pi -e 's/^(#+ *POF *\n\n?)/$1- POF artifact: $ENV{U}\n/mi' "$F"
+  elif grep -q '^Details: ' "$F"; then
+    U=$U perl -pi -e 's{^Details: }{POF: $ENV{U}\n\nDetails: }' "$F"
   else
-    U=$U perl -pi -e 's{^Details: }{POF: $ENV{U}\n\nDetails: }' "$TMP/body.md"
+    printf '\nPOF: %s\n' "$U" >> "$F"
   fi
 }
 ```
 
 Create is one chained command. The comment needs the PR number, and the
-description needs the comment's URL, so the order is create, comment, edit.
+description needs the comment's URL, so the order is create, POF link,
+comment, edit. `LINKS` is `$TMP/details.md` when step 2 moved the POF link
+there, else `$TMP/body.md`.
 A failure mid-chain leaves a PR with the change bullets and a bare
 `Details:` line; rerun `/ledger pr` to finish it.
 
 ```bash
 URL=$(gh pr create --base "$BASE" --title "$TITLE" --body-file "$TMP/body.md") \
-&& N=${URL##*/} && link_anchors "$N" "$TMP/details.md" \
+&& N=${URL##*/} && pof_link "$N" "$(git branch --show-current)" "$LINKS" \
+&& link_anchors "$N" "$TMP/details.md" \
 && C=$(gh api "repos/$REPO/issues/$N/comments" -F body=@"$TMP/details.md" -q .html_url) \
 && perl -pi -e 's{^Details: .*$}{Details: '"$C"'}' "$TMP/body.md" \
-&& pof_link "$N" "$(git branch --show-current)" \
 && gh pr edit "$N" --body-file "$TMP/body.md"
 ```
 
@@ -402,6 +417,7 @@ Edit updates the marked comment in place, or creates it when missing, then
 refreshes the description. Never post a second details comment.
 
 ```bash
+pof_link "$N" "${HEAD:-$NAME}" "$LINKS"
 link_anchors "$N" "$TMP/details.md"
 CID=$(gh api "repos/$REPO/issues/$N/comments" --paginate \
   -q '.[] | select(.body | contains("<!-- ledger:details -->")) | .id' | head -1)
@@ -411,8 +427,15 @@ else
   C=$(gh api "repos/$REPO/issues/$N/comments" -F body=@"$TMP/details.md" -q .html_url)
 fi
 perl -pi -e 's{^Details: .*$}{Details: '"$C"'}' "$TMP/body.md"
-pof_link "$N" "${HEAD:-$NAME}"
 gh pr edit "$N" --body-file "$TMP/body.md"
+```
+
+After Create or Edit, publish each artifact that step 2 wrote. It describes
+the PR, not one commit, so it is tied to none. Print each `ARTIFACT` or
+`ARTIFACT_SKIPPED` line it prints.
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/skills/proof/artifact.sh" "https://github.com/$REPO/pull/$N" <name> "$TMP/<name>.md" none
 ```
 
 `-F body=@file` reads the file; lowercase `-f` would post the literal string.

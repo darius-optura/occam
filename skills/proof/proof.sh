@@ -349,8 +349,8 @@ proof_pof() { # proof_pof [skip-reason]  — publish the POF, leave it for /ledg
   h=$(git rev-parse HEAD 2>/dev/null) && [ "$h" = "$REC_SHA" ] && ! proof_dirty \
     || { echo "POF_SKIPPED tree changed since the recording started"; return 0; }
   mkdir -p "$dir"; cp "$MP4" "$dir/pof.mp4"; printf '%s\n' "$REC_SHA" > "$dir/commit"
-  { echo "# POF"; echo; [ -n "${STORY:-}" ] && { echo "$STORY"; echo; }
-    echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"
+  { [ -n "${STORY:-}" ] && { echo "## How to test"; echo; echo "$STORY"; echo; }
+    echo "## POF"; echo; echo "Recorded at \`$(printf %.8s "$REC_SHA")\` on $DATE."; } > "$dir/body.md"
   [ -n "$url" ] || { echo "POF_PENDING $dir"; return 0; }
   proof_pof_publish "$dir" "$url"
 }

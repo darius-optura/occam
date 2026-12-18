@@ -582,6 +582,7 @@ test('ledger links the POF in both send paths, before the description is sent', 
   for (const b of sends) {
     const link = b.indexOf('pof_link "$N"');
     assert.ok(link >= 0 && link < b.indexOf('gh pr edit "$N"'), b);
+    assert.ok(link < b.indexOf('-F body=@"$TMP/details.md"'), 'the comment posts before pof_link writes into it');
   }
 });
 

@@ -117,3 +117,13 @@ test('a body swapped for a symlink after its check never publishes', () => {
   assert.match(out, /^ARTIFACT_SKIPPED body not a regular file$/m, out);
   assert.doesNotMatch(readLog(dir), /pr-artifact publish/);
 });
+
+test('commit none publishes an artifact tied to no commit', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-'));
+  const body = path.join(dir, 'in.md'); fs.writeFileSync(body, '## Problem\n\nx\n');
+  const out = execFileSync('sh', [script, PR, 'Change', body, 'none'], { env: fakeGh(dir) }).toString();
+  assert.match(out, /^ARTIFACT https:\/\/github\.com\/o\/r\/pull\/7\/artifacts\/7$/m, out);
+  const log = readLog(dir);
+  assert.match(log, /pr-artifact publish https:\/\/github\.com\/o\/r\/pull\/7 body\.md#Change --commit $/m, log);
+  assert.doesNotMatch(log, /commits\//);
+});
