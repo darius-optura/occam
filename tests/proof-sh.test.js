@@ -147,7 +147,7 @@ test('proof_pane_open floats a terminal-browser and ab drives its tab', () => {
   assert.match(state, /^LAYER='layer:L'$/m);
   const calls = fs.readFileSync(log, 'utf8');
   assert.match(calls, /rex api call -s block:me session.new_layer -/);
-  assert.match(calls, /"command":\["terminal-browser","open","--no-merge","http:\/\/localhost:3000\/login"\]/);
+  assert.match(calls, /"command":\["terminal-browser","open","http:\/\/localhost:3000\/login"\]/);
   // a 16:10 layer, sized from the pane the first layer got, then the scale from the settled pane.
   assert.match(calls, /session.resize_layer -\n\{"layer_id":"layer:L","bounds":\[0\.1928,0\.05,0\.6143,0\.9\]\}/);
   assert.match(state, /^PANE_DSF='1\.85'$/m);
