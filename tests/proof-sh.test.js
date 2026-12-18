@@ -126,7 +126,7 @@ case "$1" in
       elif [ "$n" -lt "\${FAKE_HIDDEN:-0}" ]; then v='{"width":640,"height":384}'
       else v='{"width":5232,"height":2232}'; fi
       echo '{"browsers":[{"key":"9-1","pane":{"pane":"block:A"}},{"key":"9-2","pane":{"pane":"block:B"},"viewport":'"$v"'}]}' ;;
-  action) if [ "$5" = batch ]; then cat >> "${log}"; echo; printf '[{"result":{}},{"result":{}},{"result":{"result":%s}}]' "\${FAKE_WIDTH:-1440}"; else echo ok; fi ;;
+  action) if [ "$5" = batch ]; then cat >> "${log}"; echo; printf '[{"result":{}},{"result":{}},{"result":{"result":%s}}]' "\${FAKE_WIDTH:-1920}"; else echo ok; fi ;;
 esac
 `, { mode: 0o755 });
   fs.writeFileSync(path.join(dir, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
@@ -150,12 +150,12 @@ test('proof_pane_open floats a terminal-browser and ab drives its tab', () => {
   assert.match(calls, /"command":\["terminal-browser","open","--no-merge","http:\/\/localhost:3000\/login"\]/);
   // a 16:10 layer, sized from the pane the first layer got, then the scale from the settled pane.
   assert.match(calls, /session.resize_layer -\n\{"layer_id":"layer:L","bounds":\[0\.1928,0\.05,0\.6143,0\.9\]\}/);
-  assert.match(state, /^PANE_DSF='2\.466'$/m);
+  assert.match(state, /^PANE_DSF='1\.85'$/m);
 
   fs.writeFileSync(log, '');
   run(`. "${home}/out/run-current.env"; ab click @e3`);
   const ab = fs.readFileSync(log, 'utf8');
-  assert.match(ab, /tb action --browser 9-2 -- batch --json\n\[\["set","viewport","1440","900","2\.466"\],\["eval","\/\/ cursor\.js[^\n]*\["eval","innerWidth"\]\]/);
+  assert.match(ab, /tb action --browser 9-2 -- batch --json\n\[\["set","viewport","1920","1200","1\.85"\],\["eval","\/\/ cursor\.js[^\n]*\["eval","innerWidth"\]\]/);
   assert.match(ab, /tb action --browser 9-2 -- click @e3\n/);
 
   // the pane's own zoom shrinks the emulated viewport; ab resets it with ctrl+0.
@@ -195,17 +195,17 @@ test('proof_pane_open declines outside Rex, and ab falls back to agent-browser',
   assert.strictEqual(fs.readFileSync(log, 'utf8'), 'ab wait 100\nab close\n');
 });
 
-test('proof_concat scales a pane recording down to 1440 px wide', { skip: !hasFfmpeg && 'ffmpeg not on PATH' }, () => {
+test('proof_concat scales a pane recording down to 1920 px wide', { skip: !hasFfmpeg && 'ffmpeg not on PATH' }, () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'proof-home-'));
   const run = cmd => execFileSync('sh', ['-c', `export PROOF_HOME="${home}"; . "${sh}"; ${cmd}`],
     { encoding: 'utf8', stdio: 'pipe' }).trim();
   run(`proof_set MP4_OUT "${home}/out/z.mp4"`);
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=2880x1800:r=10',
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=3840x2400:r=10',
     '-t', '0.3', '-pix_fmt', 'yuv420p', run('proof_seg_next')], { stdio: 'ignore' });
   run('proof_concat');
   const size = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
     '-of', 'csv=p=0', `${home}/out/z.mp4`], { encoding: 'utf8' }).trim();
-  assert.strictEqual(size, '1440,900');
+  assert.strictEqual(size, '1920,1200');
 });
 
 test('proof_server_start reuses a listener only when it serves the same tree', async () => {

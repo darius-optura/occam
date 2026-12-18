@@ -137,7 +137,7 @@ approve the plan before anything runs.
 3. **Server.** Starts `serverCommand` unless the port is already listening,
    and waits for `readyPath` to answer 200. A server it started, it stops at
    the end. One it found running, it leaves alone.
-4. **Login, off camera.** Opens Chrome, sizes it to 1440×900, logs in through
+4. **Login, off camera.** Opens Chrome, sizes it to 1920×1200, logs in through
    the first user's auth profile. Recording starts after that.
 5. **Walk.** One chapter at a time: a chapter card, then hover, click, fill.
    A pointer dot shows where the mouse is. A "Switch to <user>" chapter signs

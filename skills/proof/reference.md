@@ -9,7 +9,7 @@ headed Chrome for Testing. Re-verify before trusting them on another version.
   script into every new document. `--args "--force-device-scale-factor=1"` gives a
   device pixel ratio of 1, so the video is pixel-for-pixel the viewport.
 - `--window-size` inside `--args` is ignored on this machine. Size the capture with
-  `set viewport 1440 900` after `open`. Bare `viewport` is "Unknown command".
+  `set viewport 1920 1200` after `open`. Bare `viewport` is "Unknown command".
 - `record start <file.mp4> [--fps N]` / `record stop`. Attaches to the active tab,
   writes native mp4, needs `ffmpeg` on PATH. Duration matches wall clock.
 - One tab per recording. A second tab is not captured; the walk stays in one.
@@ -39,7 +39,7 @@ Learned in real runs:
 - A hung `record stop` leaves an mp4 with no moov atom. Kill the daemon pid; the child
   ffmpeg gets EOF and writes the trailer, so the frames up to the break are recoverable.
 - One recovered file had frames in a 3180×1140 canvas. Cause unknown, did not recur.
-  Check `ffprobe … stream=width,height` on the joined file; expect `1440,900`.
+  Check `ffprobe … stream=width,height` on the joined file; expect `1920,1200`.
 
 ## Snapshot and refs
 
