@@ -9,6 +9,8 @@
 # `for x in $LIST` here and in SKILL.md would then loop once over the joined string. Turn
 # sh splitting on when sourced by zsh; a no-op everywhere else.
 if [ -n "${ZSH_VERSION:-}" ]; then setopt shwordsplit; fi
+# The proof page in CSS px. 16:10, like the pane proof_pane_open sizes.
+PROOF_W=1920 PROOF_H=1200
 
 proof_paths() {
   PROOF_HOME=${PROOF_HOME:-"$HOME/.claude/proof"}
@@ -144,7 +146,7 @@ proof_pane_open() { # proof_pane_open <url>  — in Rex, a floating pane that ru
   proof_set TB_KEY "$key" >/dev/null
 
   # terminal-browser stretches the page to the pane, so the pane must be 16:10 like
-  # the 1440x900 viewport. The first layer is 0.9 x 0.9 of the window: its pane size
+  # the proof viewport. The first layer is 0.9 x 0.9 of the window: its pane size
   # gives the window size.
   # 640x384 is the 80x24 default of a pane no Rex client draws yet: the session is off screen.
   i=0; first=$(proof_pane_viewport "$key")
@@ -159,13 +161,13 @@ proof_pane_open() { # proof_pane_open <url>  — in Rex, a floating pane that ru
   printf '{"layer_id":"%s","bounds":%s}' "$layer" "$bounds" | rex api call -s "$REX_BLOCK" session.resize_layer - >/dev/null
   i=0; size=$first
   while [ $i -lt 20 ] && [ "$size" = "$first" ]; do sleep 0.25; size=$(proof_pane_viewport "$key"); i=$((i + 1)); done
-  # One CSS px of the 1440 x 900 page = dsf device px of the pane.
-  dsf=$(node -e 'const [w, h] = process.argv.slice(1).map(Number); console.log(Math.floor(Math.min(w / 1440, h / 900) * 1000) / 1000)' $size)
+  # One CSS px of the proof page = dsf device px of the pane.
+  dsf=$(node -e 'const [w, h, W, H] = process.argv.slice(1).map(Number); console.log(Math.floor(Math.min(w / W, h / H) * 1000) / 1000)' $size $PROOF_W $PROOF_H)
   proof_set PANE_DSF "$dsf" >/dev/null
   # Each `action` call reconnects: `open` and `auth login` drop the viewport and the init script.
   node -e 'const fs = require("fs"); fs.writeFileSync(process.argv[2], JSON.stringify([
-    ["set", "viewport", "1440", "900", process.argv[3]], ["eval", fs.readFileSync(process.argv[1], "utf8")], ["eval", "innerWidth"]]))' \
-    "$SKILL_DIR/cursor.js" "$PROOF_HOME/out/pane-guard.json" "$dsf"
+    ["set", "viewport", process.argv[4], process.argv[5], process.argv[3]], ["eval", fs.readFileSync(process.argv[1], "utf8")], ["eval", "innerWidth"]]))' \
+    "$SKILL_DIR/cursor.js" "$PROOF_HOME/out/pane-guard.json" "$dsf" "$PROOF_W" "$PROOF_H"
   echo "PANE_OPEN $key $size dsf=$dsf"
 }
 
@@ -177,9 +179,9 @@ proof_pane_guard() { # print the page's innerWidth after the viewport and cursor
 ab() { # agent-browser, or the proof pane's terminal-browser tab when TB_KEY is set
   [ -n "${TB_KEY:-}" ] || { agent-browser "$@"; return; }
   proof_paths
-  # The pane zooms some hosts, which shrinks the 1440 CSS px viewport; ctrl+0 resets it.
+  # The pane zooms some hosts, which shrinks the CSS px viewport; ctrl+0 resets it.
   case $(proof_pane_guard) in
-    1440|'') ;;
+    "$PROOF_W"|'') ;;
     *) rex send-key -s "$REX_BLOCK" -b "$PANE_BLOCK" ctrl+0 >/dev/null 2>&1; proof_pane_guard >/dev/null ;;
   esac
   terminal-browser action --browser "$TB_KEY" -- "$@"
@@ -219,10 +221,10 @@ proof_concat() { # join the non-empty SEGMENTS into MP4_OUT; a single segment is
     ffmpeg -y -loglevel error -f concat -safe 0 -i "$list" -c copy "$MP4_OUT" || return 1
     rm -f "$@"
   fi
-  # A pane records at its device px; the proof is a 1440 px wide page.
+  # A pane records at its device px; the proof is a $PROOF_W px wide page.
   w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$MP4_OUT" 2>/dev/null)
-  if [ "${w:-0}" -gt 1440 ] 2>/dev/null; then
-    ffmpeg -y -loglevel error -i "$MP4_OUT" -vf scale=1440:-2:flags=lanczos -pix_fmt yuv420p "$MP4_OUT.tmp.mp4" \
+  if [ "${w:-0}" -gt "$PROOF_W" ] 2>/dev/null; then
+    ffmpeg -y -loglevel error -i "$MP4_OUT" -vf "scale=$PROOF_W:-2:flags=lanczos" -pix_fmt yuv420p "$MP4_OUT.tmp.mp4" \
       && mv "$MP4_OUT.tmp.mp4" "$MP4_OUT"
   fi
   echo "SEGMENTS_JOINED $# -> $MP4_OUT"

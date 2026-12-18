@@ -254,7 +254,7 @@ export AGENT_BROWSER_SESSION="proof-$(printf '%s' "$REPO_ROOT" | cksum | cut -d'
 proof_set SESSION "$AGENT_BROWSER_SESSION" >/dev/null
 if proof_pane_open "$BASE_URL$LOGIN_PATH"; then . "$HOME/.claude/proof/out/run-current.env"
 else agent-browser --args "--force-device-scale-factor=1" open "$BASE_URL$LOGIN_PATH" --headed --init-script "$SKILL_DIR/cursor.js"; fi
-ab set viewport 1440 900
+ab set viewport 1920 1200
 ab wait 1500
 first_profile=${USER_PROFILES%% *}
 case $(ab get url) in
@@ -275,8 +275,8 @@ page → `proof_browser_close`, `proof_teardown`, STOP with the reason.
 In Rex with `terminal-browser` installed, `proof_pane_open` starts the browser in a
 floating pane in front of the session. The developer watches the walk live, and the
 splits behind it keep their size. The pane resizes to 16:10, because terminal-browser
-stretches the page to fill its pane. The page is 1440×900 CSS px at the pane's scale,
-and `proof_concat` scales the recording down to 1440 px wide. A pane that Rex does not
+stretches the page to fill its pane. The page is 1920×1200 CSS px at the pane's scale,
+and `proof_concat` scales the recording down to 1920 px wide. A pane that Rex does not
 draw has no real size: `PANE_WAITING` asks the developer to bring the session to the
 front, and after 30 s `PANE_HIDDEN` closes the pane and step 4 opens the headed window.
 Elsewhere, a headed agent-browser window opens as before.
