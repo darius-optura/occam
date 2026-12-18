@@ -130,7 +130,7 @@ proof_pane_open() { # proof_pane_open <url>  — in Rex, a floating pane that ru
   [ -n "${REX_BLOCK:-}" ] && command -v terminal-browser >/dev/null 2>&1 || return 1
   out=$(node -e 'console.log(JSON.stringify({ bounds: [0.05, 0.05, 0.9, 0.9], focus: false, layout: { block: {
     flavor: "com.superlogical.terminal.shell", label: "proof",
-    options: { command: ["terminal-browser", "open", "--no-merge", process.argv[1]] } } } }))' "$1" \
+    options: { command: ["terminal-browser", "open", process.argv[1]] } } } }))' "$1" \
     | rex api call -s "$REX_BLOCK" session.new_layer -) || return 1
   layer=$(printf '%s' "$out" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).layer_id)')
   block=$(printf '%s' "$out" | node -e 'console.log(JSON.parse(require("fs").readFileSync(0)).block_ids[0])')
