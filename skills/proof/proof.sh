@@ -9,7 +9,7 @@
 # `for x in $LIST` here and in SKILL.md would then loop once over the joined string. Turn
 # sh splitting on when sourced by zsh; a no-op everywhere else.
 if [ -n "${ZSH_VERSION:-}" ]; then setopt shwordsplit; fi
-# The proof page in CSS px. 16:10, like the pane proof_pane_open sizes.
+# The proof page in CSS px. The pane shape, scale, guard and downscale read it.
 PROOF_W=1920 PROOF_H=1200
 
 proof_paths() {
@@ -155,9 +155,9 @@ proof_pane_open() { # proof_pane_open <url>  — in Rex, a floating pane that ru
     sleep 0.5; first=$(proof_pane_viewport "$key"); i=$((i + 1))
   done
   [ -n "$first" ] && [ "$first" != "640 384" ] || { echo "PANE_HIDDEN $block"; proof_browser_close; return 1; }
-  bounds=$(node -e 'const [w, h] = process.argv.slice(1).map(Number), W = w / 0.9, H = h / 0.9;
-    let hf = 0.9, wf = hf * H * 1.6 / W; if (wf > 0.9) { wf = 0.9; hf = wf * W / 1.6 / H }
-    const r = n => +n.toFixed(4); console.log(JSON.stringify([r((1 - wf) / 2), r((1 - hf) / 2), r(wf), r(hf)]))' $first)
+  bounds=$(node -e 'const [w, h, pw, ph] = process.argv.slice(1).map(Number), W = w / 0.9, H = h / 0.9, a = pw / ph;
+    let hf = 0.9, wf = hf * H * a / W; if (wf > 0.9) { wf = 0.9; hf = wf * W / a / H }
+    const r = n => +n.toFixed(4); console.log(JSON.stringify([r((1 - wf) / 2), r((1 - hf) / 2), r(wf), r(hf)]))' $first $PROOF_W $PROOF_H)
   printf '{"layer_id":"%s","bounds":%s}' "$layer" "$bounds" | rex api call -s "$REX_BLOCK" session.resize_layer - >/dev/null
   i=0; size=$first
   while [ $i -lt 20 ] && [ "$size" = "$first" ]; do sleep 0.25; size=$(proof_pane_viewport "$key"); i=$((i + 1)); done

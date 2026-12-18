@@ -254,7 +254,7 @@ export AGENT_BROWSER_SESSION="proof-$(printf '%s' "$REPO_ROOT" | cksum | cut -d'
 proof_set SESSION "$AGENT_BROWSER_SESSION" >/dev/null
 if proof_pane_open "$BASE_URL$LOGIN_PATH"; then . "$HOME/.claude/proof/out/run-current.env"
 else agent-browser --args "--force-device-scale-factor=1" open "$BASE_URL$LOGIN_PATH" --headed --init-script "$SKILL_DIR/cursor.js"; fi
-ab set viewport 1920 1200
+ab set viewport "$PROOF_W" "$PROOF_H"
 ab wait 1500
 first_profile=${USER_PROFILES%% *}
 case $(ab get url) in

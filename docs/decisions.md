@@ -213,3 +213,7 @@ Rejected: keep the browser upload as a fallback — two paths for one preview fe
 ## 2026-12-18 — A repo's rules for the PR body beat ledger's shape
 Why: a repo can make the PR body the squash commit message and forbid headings, symbols and links in it. ledger now writes only what those rules allow; the change bullets and the POF link move to the details comment, found by its marker, and the `Details:` line goes. Its fallback reads only the user's own marked comment. An artifact the rules name, such as `Change`, publishes through `artifact.sh` tied to no commit (`none`), since it describes the PR, not one commit. The `/proof` POF body now holds `How to test` and `POF` sections.
 Rejected: a switch in `.github/pr-metadata.json` — the rules already say it in prose. Detail in the comment only — a review that looks for the named artifact reports it missing.
+
+## 2026-12-18 — The proof page is 1920×1200
+Why: proofs record at a common desktop size, so the app draws its full desktop layout. 1920×1200 keeps the 16:10 pane. `PROOF_W` and `PROOF_H` in `proof.sh` hold the size once: the viewport, the pane ratio, the scale, the `innerWidth` guard and the `proof_concat` downscale read them. This entry supersedes the 1440×900 in the 2026-11-27 "proof records in a floating terminal-browser pane in Rex" and "The proof pane is 16:10 and the page scales to it" entries.
+Rejected: keep 1440×900 and zoom out — the guard resets the zoom to 1.
