@@ -582,6 +582,7 @@ test('ledger links the POF in both send paths, before the description is sent', 
   for (const b of sends) {
     const link = b.indexOf('pof_link "$N"');
     assert.ok(link >= 0 && link < b.indexOf('gh pr edit "$N"'), b);
+    assert.ok(link < b.indexOf('-F body=@"$TMP/details.md"'), 'the comment posts before pof_link writes into it');
   }
 });
 
@@ -592,4 +593,13 @@ test('inquest writes repro.md outside the PR worktree, one file per repo and PR'
   assert.ok(!/\$\{?\w+\}?\/repro\.md/.test(inquest), 'repro.md path held in a variable');
   assert.ok(inquest.split(full).length - 1 >= 3, 'gate 8, the publish and the dry run do not name the full path');
   assert.ok(!/[\s`/]repro\.md[\s`]/.test(inquest.split(full).join('')), 'another repro.md path is left');
+});
+
+test('ledger names every upload it makes', () => {
+  const ledger = read('skills', 'ledger', 'SKILL.md');
+  const bounds = ledger.slice(ledger.indexOf('\n## Boundaries\n'));
+  assert.ok(/artifact.sh" .*none/.test(ledger), 'no artifact publish step');
+  assert.ok(!/The one upload/.test(bounds), 'Boundaries calls the POF the one upload');
+  assert.ok(/artifact the repo's rules name/.test(bounds), 'Boundaries does not name the rule artifacts');
+  assert.ok(/artifact the repo's rules name/.test(ledger.split('\n').find(l => l.startsWith('description:'))), 'description does not name them');
 });

@@ -272,7 +272,7 @@ test('proof_pof leaves a pending POF with its own copy of the checked video', ()
   assert.match(out, /^POF_PENDING /m, out);
   assert.doesNotMatch(log, /pr-artifact publish/);
   const body = fs.readFileSync(path.join(h.pending, 'body.md'), 'utf8');
-  assert.ok(body.includes('As an admin, save the form') && body.includes(h.sha.slice(0, 8)), body);
+  assert.ok(body.startsWith(`## How to test\n\nAs an admin, save the form; expect a toast.\n\n## POF\n\nRecorded at \`${h.sha.slice(0, 8)}\``), body);
   assert.strictEqual(fs.readFileSync(path.join(h.pending, 'commit'), 'utf8').trim(), h.sha);
   fs.writeFileSync(h.mp4, 'a later recording');
   assert.strictEqual(fs.readFileSync(path.join(h.pending, 'pof.mp4'), 'utf8'), 'video');
