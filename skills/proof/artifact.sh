@@ -1,8 +1,8 @@
 #!/bin/sh
 # artifact.sh <pr-url> <name> <body.md> <commit-sha | none> [file...]  — publish one pull request
-# artifact at that commit, each file attached. Prints `ARTIFACT <url>`, then per file in
+# artifact at that commit, or at none, each file attached. Prints `ARTIFACT <url>`, then per file in
 # argument order `ASSET <file> <url>` or `ASSET_MISSING <file>`; or `ARTIFACT_SKIPPED <why>`.
-# Checks: PR URL shape, full SHA on GitHub, the extension, regular-file copies, check-leaks.sh
+# Checks: PR URL shape, full SHA on GitHub unless none, the extension, regular-file copies, check-leaks.sh
 # on the body. Files go by suffix, png or mp4; the caller checks their content.
 # Always exits 0: a failed publish never stops a post.
 URL=$1; NAME=$2; BODY=$3; SHA=$4; shift 4

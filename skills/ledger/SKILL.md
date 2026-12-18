@@ -1,6 +1,6 @@
 ---
 name: ledger
-description: Write what leaves the session. `/ledger` commits the staged changes with a conventional message; `/ledger pr [N]` writes a bullet-only PR description of the change, posts one comment with the most impactful lines, an optional shape diagram, and the main flows, links the two, then creates or edits the PR, publishes the POF video that `/proof` left pending, and links the PR's `POF` artifact. Use when asked to "write a commit message", "commit this", "write the PR description", "open a PR", or when razor's WRITE rule points here.
+description: Write what leaves the session. `/ledger` commits the staged changes with a conventional message; `/ledger pr [N]` writes a bullet-only PR description of the change, posts one comment with the most impactful lines, an optional shape diagram, and the main flows, links the two, then creates or edits the PR, publishes the POF video that `/proof` left pending and each pull request artifact the repo's rules name, and links the PR's `POF` artifact. Use when asked to "write a commit message", "commit this", "write the PR description", "open a PR", or when razor's WRITE rule points here.
 argument-hint: "[pr [pr-number]]"
 allowed-tools: Bash, Read, Glob, Grep, AskUserQuestion
 ---
@@ -193,9 +193,9 @@ nothing ran, write one bullet that says what was not run and why.
 Never invent a result.
 
 Where those files set rules for what the body may hold, they beat step 3:
-the body holds only what they allow. Each part they forbid moves to
-`details.md`, right after its marker: the change bullets, the `Details:`
-line, and the POF link (`pof_link` writes into `details.md`). Where they
+the body holds only what they allow. The change bullets they forbid move to
+`details.md`, right after its marker. A `Details:` line they forbid is
+dropped, and `pof_link` then writes the POF link at the end of `details.md`. Where they
 name a pull request artifact for the detail, such as `Change`, write
 `$TMP/<name>.md` in the shape they give; step 5 publishes it.
 
@@ -357,8 +357,8 @@ in one code block. Then ask with
 description is sent. It publishes the POF that `/proof` left pending for this
 repo and branch, when its commit is in the PR, then links the PR's `POF` pull
 request artifact you own: as the first bullet of a template's POF section, else
-as a `POF:` line above `Details:`, else at the end of `details.md` when step 2
-moved the link there. `gh pr-artifact list --commit all` lists every
+as a `POF:` line above `Details:`, else at the end of `details.md` when
+`body.md` has neither. `gh pr-artifact list --commit all` lists every
 commit's artifacts, so the link stays after the head moves. A skipped publish
 prints its `POF_SKIPPED` line and keeps the pending POF for the next run. `POF_PARTIAL <url>`
 means the artifact published but its video link is not confirmed: print it and open the URL. A failed lookup prints
@@ -367,8 +367,9 @@ When a pending POF exists for the branch, the step 5 preview says that
 Create or Edit also publishes its video.
 
 ```bash
-pof_link() {  # pof_link <N> <branch> <file the link goes in>
-  F=$3; SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
+pof_link() {  # pof_link <N> <branch>
+  F=$TMP/body.md; grep -qiE '^(Details: |#+ *POF *$)' "$F" || F=$TMP/details.md
+  SKILL_DIR="${CLAUDE_PLUGIN_ROOT}/skills/proof"; . "$SKILL_DIR/proof.sh"
   P=$(proof_pof_dir "$REPO" "$2"); PR="https://github.com/$REPO/pull/$1"
   if [ -f "$P/body.md" ]; then
     proof_pr_has "$REPO" "$1" "$(cat "$P/commit")"
@@ -381,11 +382,12 @@ pof_link() {  # pof_link <N> <branch> <file the link goes in>
   ME=$(gh api user -q .login 2>/dev/null) && U=$(GH_TOKEN=$(gh auth token) gh pr-artifact list "$PR" --commit all \
     --json name,creator,url -q "[.[] | select(.name == \"POF\" and .creator.login == \"$ME\")][0].url // empty" 2>/dev/null) \
     || { echo "POF_LINK_SKIPPED artifacts lookup failed; kept the PR's current link"
-         U=$(gh pr view "$PR" --json body,comments 2>/dev/null \
-           -q '.body, (.comments[] | select(.body | contains("<!-- ledger:details -->")) | .body)' \
+         q=.body; [ -z "$ME" ] || q="$q, (.comments[] | select(.author.login == \"$ME\" and (.body | contains(\"<!-- ledger:details -->\"))) | .body)"
+         U=$(gh pr view "$PR" --json body,comments -q "$q" 2>/dev/null \
            | sed -n -E 's/^(POF: |- POF artifact: )(https:[^ ]+)$/\2/p' | head -1)
          case ${U#"https://github.com/$REPO/pull/$1/artifacts/"} in "$U"|''|*[!0-9]*) U= ;; esac; }
   perl -0pi -e 's/^POF: .*\n\n?//m; s/^- POF artifact: .*\n//m' "$F"
+  [ "$F" = "$TMP/body.md" ] || perl -0pi -e 's/^Details: .*\n\n?//m' "$F"
   [ -n "$U" ] || return 0
   if grep -qiE '^#+ *POF *$' "$F"; then
     U=$U perl -0pi -e 's/^(#+ *POF *\n\n?)/$1- POF artifact: $ENV{U}\n/mi' "$F"
@@ -399,14 +401,12 @@ pof_link() {  # pof_link <N> <branch> <file the link goes in>
 
 Create is one chained command. The comment needs the PR number, and the
 description needs the comment's URL, so the order is create, POF link,
-comment, edit. `LINKS` is `$TMP/details.md` when step 2 moved the POF link
-there, else `$TMP/body.md`.
-A failure mid-chain leaves a PR with the change bullets and a bare
-`Details:` line; rerun `/ledger pr` to finish it.
+comment, edit. A failure mid-chain leaves a PR with the first `body.md`;
+rerun `/ledger pr` to finish it.
 
 ```bash
 URL=$(gh pr create --base "$BASE" --title "$TITLE" --body-file "$TMP/body.md") \
-&& N=${URL##*/} && pof_link "$N" "$(git branch --show-current)" "$LINKS" \
+&& N=${URL##*/} && pof_link "$N" "$(git branch --show-current)" \
 && link_anchors "$N" "$TMP/details.md" \
 && C=$(gh api "repos/$REPO/issues/$N/comments" -F body=@"$TMP/details.md" -q .html_url) \
 && perl -pi -e 's{^Details: .*$}{Details: '"$C"'}' "$TMP/body.md" \
@@ -417,7 +417,7 @@ Edit updates the marked comment in place, or creates it when missing, then
 refreshes the description. Never post a second details comment.
 
 ```bash
-pof_link "$N" "${HEAD:-$NAME}" "$LINKS"
+pof_link "$N" "${HEAD:-$NAME}"
 link_anchors "$N" "$TMP/details.md"
 CID=$(gh api "repos/$REPO/issues/$N/comments" --paginate \
   -q '.[] | select(.body | contains("<!-- ledger:details -->")) | .id' | head -1)
@@ -446,5 +446,5 @@ Abort prints nothing more. Print the PR URL after Create or Edit.
 
 This skill never stages, splits, amends, rebases, or pushes. It never changes
 a PR's base, reviewers, or labels. It writes text and runs the commands that
-carry it. The one upload is the pending `POF` video that `/proof` recorded
-and checked, which `/ledger pr` publishes as a pull request artifact.
+carry it. The uploads are the pending `POF` video that `/proof` recorded and
+checked, and each pull request artifact the repo's rules name.

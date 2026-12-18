@@ -30,7 +30,7 @@ function run({ pending = false, arts = [], body = '- Add a thing.\n\nPOF: old\n\
     fs.writeFileSync(path.join(p, 'commit'), `${SHA}\n`);
     fs.writeFileSync(path.join(p, 'pof.mp4'), 'video');
   }
-  const out = execFileSync('sh', ['-c', `${block}\npof_link 7 feat/x "$TMP/${details !== undefined ? 'details' : 'body'}.md"`], { encoding: 'utf8', env: fakeGh(home, {
+  const out = execFileSync('sh', ['-c', `${block}\npof_link 7 feat/x`], { encoding: 'utf8', env: fakeGh(home, {
     HOME: home, CLAUDE_PLUGIN_ROOT: root, REPO: 'o/r', TMP: tmp, ARTS: JSON.stringify(arts), PR_COMMITS: `x\n${SHA}`, ...extra }) });
   const d = details !== undefined ? fs.readFileSync(path.join(tmp, 'details.md'), 'utf8') : undefined;
   return { out, log: readLog(home), body: fs.readFileSync(path.join(tmp, 'body.md'), 'utf8'), details: d, pending: p };
@@ -103,8 +103,19 @@ test('pof_link writes the link into the details comment when the body allows no 
   assert.strictEqual(r.details, `<!-- ledger:details -->\n- Change.\n\n## Main flows\n- x\n\nPOF: ${LINK}\n`);
 });
 
-test('pof_link keeps the link from the details comment when the lookup fails', () => {
+test('pof_link keeps the link only from the details comment the user wrote', () => {
   const details = '<!-- ledger:details -->\n## Main flows\n- x\n';
-  const r = run({ body: 'Summary.\n', details, extra: { API_FAIL: '1', PR_BODY: `Summary.\n<!-- ledger:details -->\nPOF: ${LINK}` } });
+  const marked = url => `<!-- ledger:details -->\nPOF: ${url}`;
+  const other = { author: { login: 'someone' }, body: marked('https://github.com/o/r/pull/7/artifacts/999') };
+  const mine = { author: { login: 'me' }, body: marked(LINK) };
+  const r = run({ body: 'Summary.\n', details, extra: { LIST_FAIL: '1', PR_JSON: JSON.stringify({ body: 'Summary.', comments: [other, mine] }) } });
   assert.strictEqual(r.details, `${details}\nPOF: ${LINK}\n`);
+  const alone = run({ body: 'Summary.\n', details, extra: { LIST_FAIL: '1', PR_JSON: JSON.stringify({ body: 'Summary.', comments: [other] }) } });
+  assert.strictEqual(alone.details, details);
+});
+
+test('pof_link drops a Details line from the details comment and puts the link last', () => {
+  const details = '<!-- ledger:details -->\n- Change.\n\nDetails: <link to the ledger comment, filled in step 5>\n\n## Main flows\n- x\n';
+  const r = run({ arts: MINE, body: 'Summary.\n', details });
+  assert.strictEqual(r.details, `<!-- ledger:details -->\n- Change.\n\n## Main flows\n- x\n\nPOF: ${LINK}\n`);
 });
